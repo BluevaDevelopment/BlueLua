@@ -26,6 +26,13 @@ import org.bukkit.potion.PotionEffect
 object Entities {
     val entityType = LuaType<EntityRef>("Entity", valid = { it.valid })
 
+    /** Folia only moves entities asynchronously, so there the new location shows a tick later. */
+    fun move(entity: Entity, target: org.bukkit.Location): Boolean {
+        if (!net.blueva.foundation.scheduler.Scheduler.isFoliaRuntime()) return entity.teleport(target)
+        entity.javaClass.getMethod("teleportAsync", org.bukkit.Location::class.java).invoke(entity, target)
+        return true
+    }
+
     fun wrap(entity: Entity): LuaValue = entityType.wrap(EntityRef(entity))
 
     fun unwrap(value: LuaValue): Entity? =
@@ -95,7 +102,7 @@ object Entities {
         entityType.field("uuid", "string", stale = true) { it.uuid }
         entityType.field("type", "string", stale = true) { it.live().type.key.key }
         entityType.field("world", "World") { it.live().world }
-        entityType.field("location", "Location", { e, a -> e.live().teleport(Position.location(a, 1)) }) {
+        entityType.field("location", "Location", { e, a -> move(e.live(), Position.location(a, 1)) }) {
             Position.wrap(it.live().location)
         }
         entityType.field("velocity", "Vector", { e, a -> e.live().velocity = Position.vector(a, 1) }) {
@@ -148,7 +155,7 @@ object Entities {
         }
         entityType.field("data", "Data") { PersistentData.ofEntity(it.live()) }
 
-        entityType.method("teleport", "(target: Location|Entity): boolean") { e, a -> e.live().teleport(Position.location(a, 1)) }
+        entityType.method("teleport", "(target: Location|Entity): boolean") { e, a -> move(e.live(), Position.location(a, 1)) }
         entityType.method("remove", "()") { e, _ ->
             if (e.live() is Player) fail("players cannot be removed, use kick")
             e.live().remove()
