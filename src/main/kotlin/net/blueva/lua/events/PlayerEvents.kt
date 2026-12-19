@@ -98,6 +98,10 @@ fun CatalogBuilder.playerSession() {
     event<PlayerQuitEvent>("player.quit") {
         player { it.player }
         message("message", { it.quitMessage }, { e, m -> e.quitMessage = m })
+        // Only Paper says why; elsewhere this is nil.
+        string("reason", { event ->
+            runCatching { event.javaClass.getMethod("getReason").invoke(event).toString().lowercase() }.getOrNull()
+        })
     }
     event<PlayerKickEvent>("player.kick") {
         player { it.player }
@@ -223,6 +227,13 @@ fun CatalogBuilder.playerActions() {
     event<PlayerItemConsumeEvent>("player.consume") {
         player { it.player }
         item({ it.item }, { e, item -> e.setItem(item) })
+        // Added to the server event in 1.19; older ones only ever mean the main hand.
+        string("hand", { event ->
+            runCatching { hand(event.javaClass.getMethod("getHand").invoke(event) as EquipmentSlot) }.getOrDefault("main")
+        })
+        filter("hand") { event ->
+            runCatching { hand(event.javaClass.getMethod("getHand").invoke(event) as EquipmentSlot) }.getOrDefault("main")
+        }
     }
     event<PlayerFishEvent>("player.fish") {
         player { it.player }

@@ -806,6 +806,7 @@ wait = nil
 ---@field player Player
 
 ---@class Event.player.consume: Event
+---@field hand string
 ---@field item Item?
 ---@field player Player
 
@@ -947,6 +948,7 @@ wait = nil
 ---@class Event.player.quit: Event
 ---@field message string?
 ---@field player Player
+---@field reason string
 
 ---@class Event.player.respawn: Event
 ---@field bed boolean
