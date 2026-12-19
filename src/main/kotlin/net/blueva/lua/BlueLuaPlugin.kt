@@ -91,6 +91,7 @@ class BlueLuaPlugin : JavaPlugin() {
             tabCompleter = command
         }
 
+        writeStubs()
         runtime.loadAll()
         logger.info(Messages.loaded(runtime.loaded().size) + failureSummary(runtime))
         // Runs on the first tick, once every plugin and world is up.
@@ -100,6 +101,13 @@ class BlueLuaPlugin : JavaPlugin() {
             runtime.stores.flush { name, error -> runtime.report(name, "store", error.message ?: error.toString()) }
         }, interval, interval)
         watch(config.getBoolean("watch", false))
+    }
+
+    /** Editor definitions matching this exact version, refreshed on every start. */
+    private fun writeStubs() {
+        val target = File(dataFolder, "types/bluelua.d.lua")
+        target.parentFile.mkdirs()
+        getResource("bluelua.d.lua")?.use { input -> target.outputStream().use { input.copyTo(it) } }
     }
 
     private fun failureSummary(runtime: Runtime) =

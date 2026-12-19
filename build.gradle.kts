@@ -56,7 +56,10 @@ tasks.processResources {
     filesMatching("plugin.yml") { expand(props) }
 }
 
-tasks.test { useJUnitPlatform() }
+tasks.test {
+    useJUnitPlatform()
+    systemProperty("bluelua.updateStubs", System.getProperty("bluelua.updateStubs") ?: "false")
+}
 
 // BlueFoundation talks to the server's own Adventure, so it is relocated apart from our bundled copy.
 val foundation: Configuration by configurations.creating
