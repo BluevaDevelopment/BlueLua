@@ -134,12 +134,15 @@ class CommandsApi(private val runtime: Runtime, private val registry: CommandReg
         if (spec.playersOnly && sender !is Player) return reply(sender, Messages.playersOnly)
         val run = spec.run ?: return reply(sender, Messages.usage(Text.escape(usage)))
 
-        val cooldownKey = "${script.name}:${spec.path}:${(sender as? Player)?.uniqueId ?: sender.name}"
-        val until = cooldowns[cooldownKey] ?: 0
-        val now = System.currentTimeMillis()
-        if (until > now) {
-            val message = spec.cooldownMessage ?: Messages.cooldown
-            return reply(sender, message.replace("{remaining}", Durations.format((until - now) / 1000.0)))
+        // Most commands have no cooldown, so the key is only built for those that do.
+        val cooldownKey = if (spec.cooldown > 0) "${script.name}:${spec.path}:${(sender as? Player)?.uniqueId ?: sender.name}" else null
+        if (cooldownKey != null) {
+            val now = System.currentTimeMillis()
+            val until = cooldowns[cooldownKey] ?: 0
+            if (until > now) {
+                val message = spec.cooldownMessage ?: Messages.cooldown
+                return reply(sender, message.replace("{remaining}", Durations.format((until - now) / 1000.0)))
+            }
         }
 
         val values = try {
@@ -152,16 +155,15 @@ class CommandsApi(private val runtime: Runtime, private val registry: CommandReg
         val subject = (sender as? Player)?.let { Subject.OfEntity(it) } ?: Subject.Global
         val execution = Execution(script, run, subject, "command /${spec.path}")
         // Held while the handler runs, so a slow one cannot be started twice.
-        if (spec.cooldown > 0) cooldowns[cooldownKey] = now + (spec.cooldown * 1000).toLong()
+        fun hold() {
+            if (cooldownKey != null) cooldowns[cooldownKey] = System.currentTimeMillis() + (spec.cooldown * 1000).toLong()
+        }
+        hold()
         execution.onDone = { ok, result ->
             val rejected = ok && result.narg() > 0 && result.arg1().type() == LuaValue.TBOOLEAN && !result.arg1().toboolean()
             if (rejected) reply(sender, Messages.usage(Text.escape(usage)))
             if (!ok) reply(sender, Messages.commandError)
-            if (!ok || rejected || context.failed) {
-                cooldowns.remove(cooldownKey)
-            } else if (spec.cooldown > 0) {
-                cooldowns[cooldownKey] = System.currentTimeMillis() + (spec.cooldown * 1000).toLong()
-            }
+            if (!ok || rejected || context.failed) cooldownKey?.let { cooldowns.remove(it) } else hold()
         }
         execution.start(script.enter { varargs(contextType.wrap(context)) })
     }
