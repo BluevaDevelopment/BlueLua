@@ -32,7 +32,9 @@ class CommandRegistry(private val plugin: Plugin) {
     }
 
     fun unregister(command: Command) {
-        known.entries.removeIf { it.value === command }
+        // Paper backs this map with its own tree, whose iterators cannot remove.
+        val names = known.entries.filter { it.value === command }.map { it.key }
+        names.forEach { known.remove(it) }
         command.unregister(map)
         sync()
     }
