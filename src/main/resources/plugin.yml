@@ -1,0 +1,44 @@
+name: BlueLua
+version: '${version}'
+main: net.blueva.lua.BlueLuaPlugin
+api-version: '1.18'
+folia-supported: true
+authors: [Blueva]
+website: https://blueva.net
+description: Script your server in Lua.
+softdepend: [Vault, PlaceholderAPI, floodgate, Geyser-Spigot, ProtocolLib, LuckPerms]
+commands:
+  bluelua:
+    description: Manage BlueLua scripts
+    aliases: [bl, lua]
+    usage: /bluelua help
+permissions:
+  bluelua.admin:
+    description: Every BlueLua command
+    default: op
+  bluelua.command.help:
+    default: op
+  bluelua.command.status:
+    default: op
+  bluelua.command.list:
+    default: op
+  bluelua.command.info:
+    default: op
+  bluelua.command.reload:
+    default: op
+  bluelua.command.enable:
+    default: op
+  bluelua.command.disable:
+    default: op
+  bluelua.command.check:
+    default: op
+  bluelua.command.run:
+    default: op
+  bluelua.command.new:
+    default: op
+  bluelua.command.errors:
+    default: op
+  bluelua.command.profile:
+    default: op
+  bluelua.command.watch:
+    default: op

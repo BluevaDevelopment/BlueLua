@@ -124,10 +124,8 @@ class TaskApi(private val runtime: Runtime, private val resolver: SubjectResolve
         val options = Options(table, "task.every", setOf("delay", "times"))
         val delay = if (options.has("delay")) Durations.ticks(options.duration("delay", 0.0)) else interval
         val times = options.int("times", 0)
-        lateinit var wrapped: LuaValue
-        val task = create { task -> repeat(task, delay.coerceAtLeast(1), interval, times, function, wrapped) }
-        wrapped = taskType.wrap(task)
-        return wrapped
+        val task = create { task -> repeat(task, delay.coerceAtLeast(1), interval, times, function, taskType.wrap(task)) }
+        return taskType.wrap(task)
     }
 
     private fun repeat(task: ScriptTask, delay: Long, interval: Long, times: Int, fn: LuaFunction, self: LuaValue) {

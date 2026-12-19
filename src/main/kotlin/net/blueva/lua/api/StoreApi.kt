@@ -38,6 +38,8 @@ class StoreApi(private val runtime: Runtime) : ApiModule {
         method("top", "(limit: integer, ascending?: boolean): { key: string, value: number }[]") { s, a -> top(s, a) }
     }
 
+    fun playerData(script: String, player: java.util.UUID): Any = dataType.wrap(Section(script, "player:$player"))
+
     private val namespace = Namespace("store").apply {
         function("get", "(key: string, default?: any): any") { get(root(), it) }
         function("set", "(key: string, value: any)") { store(root().script).set("", it.string(1), it.value(2)) }
