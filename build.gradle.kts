@@ -58,9 +58,25 @@ tasks.processResources {
 
 tasks.test { useJUnitPlatform() }
 
+// BlueFoundation talks to the server's own Adventure, so it is relocated apart from our bundled copy.
+val foundation: Configuration by configurations.creating
+
+dependencies {
+    foundation("net.blueva.foundation:BlueFoundation:$foundationVersion")
+}
+
+val libs = "net.blueva.lua.libs"
+
+val foundationJar = tasks.register<com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar>("foundationJar") {
+    archiveClassifier.set("foundation")
+    configurations = listOf(foundation)
+    relocate("net.blueva.foundation", "$libs.foundation")
+    exclude("META-INF/**")
+}
+
 tasks.shadowJar {
-    archiveClassifier.set("")
-    val libs = "net.blueva.lua.libs"
+    archiveClassifier.set("shaded")
+    dependencies { exclude(dependency("net.blueva.foundation:.*:.*")) }
     relocate("net.blueva.luak", "$libs.luak")
     relocate("net.blueva.foundation", "$libs.foundation")
     relocate("net.kyori", "$libs.kyori")
@@ -69,5 +85,11 @@ tasks.shadowJar {
     mergeServiceFiles()
 }
 
+val pluginJar = tasks.register<Jar>("pluginJar") {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    from(tasks.shadowJar.map { zipTree(it.archiveFile) })
+    from(foundationJar.map { zipTree(it.archiveFile) })
+}
+
 tasks.jar { archiveClassifier.set("thin") }
-tasks.build { dependsOn(tasks.shadowJar) }
+tasks.build { dependsOn(pluginJar) }

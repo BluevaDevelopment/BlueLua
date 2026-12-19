@@ -36,7 +36,8 @@ import org.bukkit.event.player.PlayerEditBookEvent
 import org.bukkit.event.player.PlayerExpChangeEvent
 import org.bukkit.event.player.PlayerFishEvent
 import org.bukkit.event.player.PlayerGameModeChangeEvent
-import org.bukkit.event.player.PlayerInteractAtEntityEvent
+import org.bukkit.event.player.PlayerArmorStandManipulateEvent
+import org.bukkit.event.player.PlayerInteractEntityEvent
 import org.bukkit.event.player.PlayerInteractEvent
 import org.bukkit.event.player.PlayerItemConsumeEvent
 import org.bukkit.event.player.PlayerItemDamageEvent
@@ -197,12 +198,20 @@ fun CatalogBuilder.playerActions() {
             { e, value -> e.isCancelled = value },
         )
     }
-    event<PlayerInteractAtEntityEvent>("player.interact_entity") {
+    event<PlayerInteractEntityEvent>("player.interact_entity") {
         player { it.player }
         entity { it.rightClicked }
         item({ it.player.inventory.getItem(it.hand) })
         string("hand", { hand(it.hand) })
         filter("hand") { hand(it.hand) }
+    }
+    // Armor stands only report the positional form of the interaction.
+    reflective("player.interact_entity#armor_stand", "player.interact_entity", listOf(PlayerArmorStandManipulateEvent::class.java.name)) {
+        player { (it as PlayerArmorStandManipulateEvent).player }
+        entity { (it as PlayerArmorStandManipulateEvent).rightClicked }
+        item({ (it as PlayerArmorStandManipulateEvent).playerItem })
+        string("hand", { hand((it as PlayerArmorStandManipulateEvent).hand) })
+        filter("hand") { hand((it as PlayerArmorStandManipulateEvent).hand) }
     }
     event<EntityDamageByEntityEvent>("player.attack") {
         accept { it.damager is Player }

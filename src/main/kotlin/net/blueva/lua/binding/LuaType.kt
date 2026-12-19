@@ -22,6 +22,8 @@ class LuaType<T : Any>(
     private val parent: LuaType<in T>? = null,
     private val valid: ((T) -> Boolean)? = null,
 ) {
+    // Inside Lua function objects `name` means their own name.
+    private val typeLabel = name
     private val fields = LinkedHashMap<String, Field<T>>()
     private val methods = LinkedHashMap<String, Pair<String, LuaValue>>()
     private val alwaysReadable = HashSet<String>()
@@ -126,7 +128,7 @@ class LuaType<T : Any>(
         val table = LuaTable()
         table.set("__index", object : TwoArgFunction() {
             override fun call(self0: LuaValue?, key0: LuaValue?): LuaValue? = run { val self = self0!!; val key = key0!!;
-                val value = unwrap(self) ?: fail("bad self for $name")
+                val value = unwrap(self) ?: fail("bad self for $typeLabel")
                 if (key.type() == LuaValue.TSTRING) {
                     val field = key.tojstring()
                     if (field == "valid") return lua(valid?.invoke(value) != false)
@@ -136,16 +138,16 @@ class LuaType<T : Any>(
                         return toLua(it.get(value))
                     }
                 }
-                lookup?.invoke(value, key) ?: fail("$name has no field '${key.tojstring()}'")
+                lookup?.invoke(value, key) ?: fail("$typeLabel has no field '${key.tojstring()}'")
             }
         })
         table.set("__newindex", object : ThreeArgFunction() {
             override fun call(self0: LuaValue?, key0: LuaValue?, new0: LuaValue?): LuaValue? = run { val self = self0!!; val key = key0!!; val new = new0!!;
-                val value = unwrap(self) ?: fail("bad self for $name")
-                val field = fields[key.tojstring()] ?: fail("$name has no field '${key.tojstring()}'")
-                val setter = field.set ?: fail("$name.${key.tojstring()} is read only")
+                val value = unwrap(self) ?: fail("bad self for $typeLabel")
+                val field = fields[key.tojstring()] ?: fail("$typeLabel has no field '${key.tojstring()}'")
+                val setter = field.set ?: fail("$typeLabel.${key.tojstring()} is read only")
                 ensure(value)
-                setter(value, Args(new, "$name.${key.tojstring()}"))
+                setter(value, Args(new, "$typeLabel.${key.tojstring()}"))
                 NIL
             }
         })
