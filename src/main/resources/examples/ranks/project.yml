@@ -1,0 +1,5 @@
+api: 1
+version: "1.0"
+description: Buy chat ranks with the coins from coinshop.
+main: main.lua
+depends: [coinshop]

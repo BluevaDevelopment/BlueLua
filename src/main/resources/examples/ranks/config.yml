@@ -1,0 +1,5 @@
+# Bought in this order.
+ranks:
+  - { name: "<gray>Miner", price: 50 }
+  - { name: "<aqua>Expert", price: 200 }
+  - { name: "<gold>Master", price: 500 }

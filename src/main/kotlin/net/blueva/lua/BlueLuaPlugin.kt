@@ -83,7 +83,10 @@ class BlueLuaPlugin : JavaPlugin() {
         val host = Host(dataFolder, logger, BukkitScheduler(this))
         host.scriptsFolder.mkdirs()
         host.projectsFolder.mkdirs()
-        if (firstRun) saveResource("scripts/welcome.lua", false)
+        if (firstRun) {
+            saveResource("scripts/welcome.lua", false)
+            Examples.copyTo(host.projectsFolder)
+        }
 
         val runtime = Runtime(host)
         this.runtime = runtime

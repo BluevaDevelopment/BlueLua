@@ -1,0 +1,15 @@
+# Coins given for breaking a block that no player placed.
+rewards:
+  coal_ore: 1
+  iron_ore: 2
+  gold_ore: 4
+  diamond_ore: 10
+  deepslate_diamond_ore: 10
+
+# Up to seven entries.
+shop:
+  - { item: bread, amount: 8, price: 5 }
+  - { item: torch, amount: 16, price: 8 }
+  - { item: iron_pickaxe, amount: 1, price: 30 }
+  - { item: golden_apple, amount: 1, price: 60 }
+  - { item: diamond, amount: 1, price: 100 }
