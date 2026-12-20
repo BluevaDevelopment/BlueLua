@@ -1,11 +1,11 @@
 package net.blueva.lua.binding
 
 import net.blueva.luak.DirectFunction
+import net.blueva.luak.DirectSetter
 import net.blueva.luak.LuaTable
 import net.blueva.luak.LuaUserdata
 import net.blueva.luak.LuaValue
 import net.blueva.luak.Varargs
-import net.blueva.luak.lib.ThreeArgFunction
 
 /** Every namespace and type of the script API, used for editor stubs and the stability snapshot. */
 object ApiRegistry {
@@ -141,7 +141,7 @@ class LuaType<T : Any>(
                 lookup?.invoke(value, key) ?: fail("$typeLabel has no field '${key.tojstring()}'")
             }
         })
-        table.set("__newindex", object : ThreeArgFunction() {
+        table.set("__newindex", object : DirectSetter() {
             override fun call(self0: LuaValue?, key0: LuaValue?, new0: LuaValue?): LuaValue? = run { val self = self0!!; val key = key0!!; val new = new0!!;
                 val value = unwrap(self) ?: fail("bad self for $typeLabel")
                 val field = fields[key.tojstring()] ?: fail("$typeLabel has no field '${key.tojstring()}'")
