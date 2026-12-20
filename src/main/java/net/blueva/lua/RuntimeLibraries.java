@@ -10,7 +10,7 @@ final class RuntimeLibraries {
     private static final String BLUEVA = "https://repo.blueva.net/releases";
     private static final String KOTLIN = "2.5.0";
     private static final String LUAK = "26.14";
-    private static final String FOUNDATION = "26.49";
+    private static final String FOUNDATION = "26.50";
     private static final String ADVENTURE = "4.26.1";
     private static final String EXAMINATION = "1.3.0";
 
