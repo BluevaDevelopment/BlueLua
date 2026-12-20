@@ -21,6 +21,9 @@ interface Described {
 
 /** Arguments of one host function call, 1-based as the script wrote them. */
 class Args(private val source: Varargs, private val function: String, private val offset: Int = 0) {
+    /** The same call seen without its first argument, without copying anything. */
+    fun afterSelf(label: String): Args = Args(source, label, offset + 1)
+
     val count: Int get() = maxOf(source.narg() - offset, 0)
 
     fun value(index: Int): LuaValue = source.arg(index + offset)

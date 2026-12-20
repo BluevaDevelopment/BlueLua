@@ -6,10 +6,10 @@ import net.blueva.lua.binding.HostFunction
 import net.blueva.lua.binding.NIL
 import net.blueva.lua.binding.fail
 import net.blueva.lua.binding.toLua
+import net.blueva.luak.DirectFunction
 import net.blueva.luak.LuaTable
 import net.blueva.luak.LuaValue
 import net.blueva.luak.lib.ThreeArgFunction
-import net.blueva.luak.lib.TwoArgFunction
 
 class EventField(val type: String, val get: (Any) -> Any?, val set: ((Any, Args) -> Unit)? = null)
 
@@ -87,7 +87,7 @@ class EventObject(val spec: EventSpec, private val source: Any, private val moni
 
         private val metatable: LuaTable by lazy {
             val table = LuaTable()
-            table.set("__index", object : TwoArgFunction() {
+            table.set("__index", object : DirectFunction() {
                 override fun call(self0: LuaValue?, key0: LuaValue?): LuaValue? = run { val self = self0!!; val key = key0!!; (self.touserdata() as EventObject).get(key.tojstring()) }
             })
             table.set("__newindex", object : ThreeArgFunction() {

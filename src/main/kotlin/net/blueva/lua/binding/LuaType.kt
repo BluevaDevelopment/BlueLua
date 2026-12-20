@@ -1,11 +1,11 @@
 package net.blueva.lua.binding
 
+import net.blueva.luak.DirectFunction
 import net.blueva.luak.LuaTable
 import net.blueva.luak.LuaUserdata
 import net.blueva.luak.LuaValue
 import net.blueva.luak.Varargs
 import net.blueva.luak.lib.ThreeArgFunction
-import net.blueva.luak.lib.TwoArgFunction
 
 /** Every namespace and type of the script API, used for editor stubs and the stability snapshot. */
 object ApiRegistry {
@@ -46,13 +46,13 @@ class LuaType<T : Any>(
     /** Body receives the arguments after self, numbered from 1. */
     fun method(method: String, signature: String, body: (T, Args) -> Any?) {
         val label = "$name:$method"
-        methods[method] = signature to HostFunction(label) { args -> body(self(args, label), Args(args.rest(2), label)) }
+        methods[method] = signature to HostFunction(label) { args -> body(self(args, label), args.afterSelf(label)) }
     }
 
     fun suspendMethod(method: String, signature: String, body: suspend (T, Args) -> Any?) {
         val label = "$name:$method"
         methods[method] =
-            signature to SuspendFunction(label) { args -> body(self(args, label), Args(args.rest(2), label)) }
+            signature to SuspendFunction(label) { args -> body(self(args, label), args.afterSelf(label)) }
     }
 
     fun index(handler: (T, LuaValue) -> LuaValue?) {
@@ -126,7 +126,7 @@ class LuaType<T : Any>(
             }
         }
         val table = LuaTable()
-        table.set("__index", object : TwoArgFunction() {
+        table.set("__index", object : DirectFunction() {
             override fun call(self0: LuaValue?, key0: LuaValue?): LuaValue? = run { val self = self0!!; val key = key0!!;
                 val value = unwrap(self) ?: fail("bad self for $typeLabel")
                 if (key.type() == LuaValue.TSTRING) {

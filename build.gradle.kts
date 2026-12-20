@@ -17,7 +17,7 @@ repositories {
     maven("https://jitpack.io") { content { includeGroup("com.github.PlaceholderAPI") } }
 }
 
-val luakVersion = "26.14"
+val luakVersion = "26.15"
 val foundationVersion = "26.50"
 val adventureVersion = "4.26.1"
 
