@@ -49,7 +49,7 @@ object Messages {
 
     const val unknownScript = "<red>There is no script with that name."
 
-    const val configReloaded = "<green>Configuration reloaded."
+    const val configReloaded = "<green>Settings reloaded."
 
     const val noProblems = "<green>No problems found."
 
@@ -140,4 +140,9 @@ object Messages {
         "[$script] '$event' is not supported on this server and will never fire"
 
     fun commandTaken(script: String, name: String) = "[$script] /$name belongs to another plugin, use /bluelua:$name"
+
+    fun updateAvailable(current: String, latest: String) =
+        "There is a new plugin update available. Your version: $current, latest version: $latest"
+
+    fun updateFailed(reason: String) = "Error checking for updates: $reason"
 }

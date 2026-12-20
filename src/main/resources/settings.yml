@@ -1,0 +1,69 @@
+#  ____  _            _
+# | __ )| |_   _  ___| |   _   _  __ _
+# |  _ \| | | | |/ _ | |  | | | |/ _` |
+# | |_) | | |_| |  __| |__| |_| | (_| |
+# |____/|_|\__,_|\___|_____\__,_|\__,_|
+#
+# [!] BlueLua by Blueva | https://blueva.net [!]
+
+# DO NOT EDIT. Used to validate compatibility with plugin updates.
+file_version: 1
+
+############################################################
+# +------------------------------------------------------+ #
+# |                       METRICS                        | #
+# +------------------------------------------------------+ #
+############################################################
+# This plugin uses the bStats metrics system. If you want your data not to be collected, you can disable this system here.
+# The following information is collected and sent to bstats.org:
+#      Whether the server is in offline or online mode
+#      The plugin version
+#      The server version
+#      The java version
+#      The OS version/name and architecture
+#      The location of your server
+#      The core count for the CPU
+#      The number of players online
+#      The Metrics version
+metrics: true
+
+############################################################
+# +------------------------------------------------------+ #
+# |                    UPDATE CHECKER                    | #
+# +------------------------------------------------------+ #
+############################################################
+# Check if your server is using the latest version of the plugin.
+# We recommend always using the latest version of the plugin for the best experience.
+check_for_updates: true
+
+############################################################
+# +------------------------------------------------------+ #
+# |                       SCRIPTS                        | #
+# +------------------------------------------------------+ #
+############################################################
+# Reload a script a moment after its files are saved.
+watch: false
+
+# Seconds between saves of script data.
+save_interval: 60
+
+############################################################
+# +------------------------------------------------------+ #
+# |                        LIMITS                        | #
+# +------------------------------------------------------+ #
+############################################################
+limits:
+  # Lua instructions a single run may execute before it is stopped.
+  instructions: 10000000
+  # Megabytes a single run may allocate.
+  memory_mb: 128
+  # Scheduled tasks one script may hold.
+  tasks: 10000
+
+############################################################
+# +------------------------------------------------------+ #
+# |                       SECURITY                       | #
+# +------------------------------------------------------+ #
+############################################################
+# Lets scripts reach any Java class. Only enable it if you trust every script.
+java_access: false

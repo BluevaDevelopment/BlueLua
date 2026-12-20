@@ -51,10 +51,12 @@ import net.blueva.lua.runtime.Host
 import net.blueva.lua.runtime.Runtime
 import net.blueva.lua.runtime.Script
 import net.blueva.lua.runtime.Subject
+import org.bstats.bukkit.Metrics
 import org.bukkit.Bukkit
 import org.bukkit.Location
 import org.bukkit.World
 import org.bukkit.block.Block
+import org.bukkit.configuration.file.YamlConfiguration
 import org.bukkit.entity.Entity
 import org.bukkit.entity.Player
 import org.bukkit.inventory.Inventory
@@ -69,6 +71,7 @@ class BlueLuaPlugin : JavaPlugin() {
     private var events: BukkitEvents? = null
     private var placeholders: PlaceholdersApi? = null
     private var watcher: Watcher? = null
+    private var settings = YamlConfiguration()
 
     val watching: Boolean get() = watcher?.running == true
 
@@ -78,7 +81,6 @@ class BlueLuaPlugin : JavaPlugin() {
         private set
 
     override fun onEnable() {
-        saveDefaultConfig()
         val firstRun = !File(dataFolder, "scripts").exists()
         val host = Host(dataFolder, logger, BukkitScheduler(this))
         host.scriptsFolder.mkdirs()
@@ -105,7 +107,7 @@ class BlueLuaPlugin : JavaPlugin() {
         logger.info(Messages.loaded(runtime.loaded().size) + failureSummary(runtime))
         // Runs on the first tick, once every plugin and world is up.
         Scheduler.runLater(this, Runnable { runtime.ready() }, 1)
-        val interval = config.getLong("save_interval", 60).coerceAtLeast(5) * 20
+        val interval = settings.getLong("save_interval", 60).coerceAtLeast(5) * 20
         Scheduler.runTimerAsync(this, Runnable {
             runtime.stores.flush { name, error -> runtime.report(name, "store", error.message ?: error.toString()) }
         }, interval, interval)
@@ -115,7 +117,11 @@ class BlueLuaPlugin : JavaPlugin() {
             nanosPerTick = (total - sampled) / 100
             sampled = total
         }, 100, 100)
-        watch(config.getBoolean("watch", false))
+        watch(settings.getBoolean("watch", false))
+        if (settings.getBoolean("metrics", true)) Metrics(this, BSTATS_ID)
+        if (settings.getBoolean("check_for_updates", true)) {
+            Scheduler.runAsync(this, Runnable { UpdateChecker(logger).check(description.version) })
+        }
     }
 
     /** Editor definitions matching this exact version, refreshed on every start. */
@@ -139,12 +145,14 @@ class BlueLuaPlugin : JavaPlugin() {
     }
 
     fun loadSettings() {
-        reloadConfig()
+        val file = File(dataFolder, "settings.yml")
+        if (!file.exists()) saveResource("settings.yml", false)
+        settings = YamlConfiguration.loadConfiguration(file)
         val host = runtime?.host ?: return
-        host.javaAccess = config.getBoolean("java_access", false)
-        host.limits.instructions = config.getLong("limits.instructions", 10_000_000).coerceAtLeast(10_000)
-        host.limits.memory = config.getLong("limits.memory_mb", 128).coerceAtLeast(8) * 1024 * 1024
-        host.limits.tasks = config.getInt("limits.tasks", 10_000).coerceAtLeast(1)
+        host.javaAccess = settings.getBoolean("java_access", false)
+        host.limits.instructions = settings.getLong("limits.instructions", 10_000_000).coerceAtLeast(10_000)
+        host.limits.memory = settings.getLong("limits.memory_mb", 128).coerceAtLeast(8) * 1024 * 1024
+        host.limits.tasks = settings.getInt("limits.tasks", 10_000).coerceAtLeast(1)
     }
 
     fun watch(enabled: Boolean) {
@@ -230,5 +238,9 @@ class BlueLuaPlugin : JavaPlugin() {
         npcs.listenUnknownEntityClicks()
         val manager = Bukkit.getPluginManager()
         listOf(menus, tracker, npcs, regions).forEach { manager.registerEvents(it, this) }
+    }
+
+    private companion object {
+        const val BSTATS_ID = 36166
     }
 }

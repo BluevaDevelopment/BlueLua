@@ -31,6 +31,8 @@ dependencies {
     implementation("net.kyori:adventure-text-serializer-legacy:$adventureVersion")
     implementation("net.kyori:adventure-text-serializer-plain:$adventureVersion")
 
+    implementation("org.bstats:bstats-bukkit:3.2.1")
+
     compileOnly("io.papermc.paper:paper-api:1.18.2-R0.1-SNAPSHOT")
     compileOnly("com.github.PlaceholderAPI:PlaceholderAPI:2.11.6") { isTransitive = false }
 
@@ -84,6 +86,7 @@ tasks.shadowJar {
     relocate("net.blueva.foundation", "$libs.foundation")
     relocate("net.kyori", "$libs.kyori")
     relocate("kotlin", "$libs.kotlin")
+    relocate("org.bstats", "$libs.bstats")
     exclude("META-INF/maven/**", "META-INF/*.kotlin_module")
     mergeServiceFiles()
 }

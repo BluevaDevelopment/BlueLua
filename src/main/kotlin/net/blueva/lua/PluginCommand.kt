@@ -20,7 +20,7 @@ class PluginCommand(private val plugin: BlueLuaPlugin, private val runtime: Scri
         "status" to Sub("status", Messages.statusDescription, ::status),
         "list" to Sub("list", Messages.listDescription, ::list),
         "info" to Sub("info <name>", Messages.infoDescription, ::info),
-        "reload" to Sub("reload [name|all|config]", Messages.reloadDescription, ::reload),
+        "reload" to Sub("reload [name|all|settings]", Messages.reloadDescription, ::reload),
         "enable" to Sub("enable <name>", Messages.enableDescription, ::enable),
         "disable" to Sub("disable <name>", Messages.disableDescription, ::disable),
         "check" to Sub("check [name]", Messages.checkDescription, ::check),
@@ -58,7 +58,7 @@ class PluginCommand(private val plugin: BlueLuaPlugin, private val runtime: Scri
                 val sub = args[0].lowercase()
                 if (!allowed(sender, sub)) return emptyList()
                 when (sub) {
-                    "reload" -> runtime.names() + listOf("all", "config")
+                    "reload" -> runtime.names() + listOf("all", "settings")
                     "check" -> runtime.names() + "all"
                     "info", "errors", "profile", "disable" -> runtime.names()
                     "enable" -> runtime.disabled().toList()
@@ -143,7 +143,7 @@ class PluginCommand(private val plugin: BlueLuaPlugin, private val runtime: Scri
 
     private fun reload(sender: CommandSender, args: List<String>) {
         when (val target = args.firstOrNull() ?: "all") {
-            "config" -> {
+            "settings" -> {
                 plugin.loadSettings()
                 send(sender, Messages.configReloaded)
             }
