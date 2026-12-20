@@ -108,15 +108,18 @@ class Script(
 
     /** Runs [block] as this script; every entry into Lua goes through here. */
     fun <T> enter(block: () -> T): T {
-        runtime.lock.lock()
-        val previous = current.get()
-        current.set(this)
+        // Nested entries are the common case and only need the check, not another acquire.
+        val held = runtime.lock.isHeldByCurrentThread
+        if (!held) runtime.lock.lock()
+        val running = Running.get()
+        val previous = running.script
+        running.script = this
         try {
             if (previous !== this) refill()
             return block()
         } finally {
-            if (previous == null) current.remove() else current.set(previous)
-            runtime.lock.unlock()
+            running.script = previous
+            if (!held) runtime.lock.unlock()
         }
     }
 
@@ -127,9 +130,7 @@ class Script(
     }
 
     companion object {
-        private val current = ThreadLocal<Script?>()
-
-        fun current(): Script = current.get() ?: net.blueva.lua.binding.fail("no script is running")
+        fun current(): Script = Running.get().script ?: net.blueva.lua.binding.fail("no script is running")
 
         internal val lockFactory = { ReentrantLock() }
     }

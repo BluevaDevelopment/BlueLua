@@ -38,29 +38,32 @@ class Timing {
 }
 
 class Profiler {
-    private val timings = ConcurrentHashMap<Pair<String, String>, Timing>()
+    // Two levels, so recording a call builds no key.
+    private val timings = ConcurrentHashMap<String, ConcurrentHashMap<String, Timing>>()
 
     /** Only grows, unlike the per script totals that go away on unload. */
     val spent = java.util.concurrent.atomic.AtomicLong()
 
     fun record(script: String, label: String, nanos: Long) {
         spent.addAndGet(nanos)
-        val timing = timings.getOrPut(script to label) { Timing() }
+        val labels = timings[script] ?: timings.computeIfAbsent(script) { ConcurrentHashMap() }
+        val timing = labels[label] ?: labels.computeIfAbsent(label) { Timing() }
         timing.calls++
         timing.total += nanos
         if (nanos > timing.max) timing.max = nanos
     }
 
     fun top(script: String?, limit: Int): List<Pair<Pair<String, String>, Timing>> = timings.entries
-        .filter { script == null || it.key.first == script }
-        .sortedByDescending { it.value.total }
+        .filter { script == null || it.key == script }
+        .flatMap { (name, labels) -> labels.entries.map { (name to it.key) to it.value } }
+        .sortedByDescending { it.second.total }
         .take(limit)
-        .map { it.key to it.value }
 
-    fun total(script: String? = null): Long =
-        timings.entries.filter { script == null || it.key.first == script }.sumOf { it.value.total }
+    fun total(script: String? = null): Long = timings.entries
+        .filter { script == null || it.key == script }
+        .sumOf { entry -> entry.value.values.sumOf { it.total } }
 
     fun clear(script: String) {
-        timings.keys.removeIf { it.first == script }
+        timings.remove(script)
     }
 }

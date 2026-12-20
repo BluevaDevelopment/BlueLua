@@ -46,14 +46,15 @@ class Execution(
     private fun resume(args: Varargs): Varargs? {
         if (finished || cancelled || script.closed) return null
         return script.enter {
-            val previous = current.get()
-            current.set(this)
+            val running = Running.get()
+            val previous = running.execution
+            running.execution = this
             val started = System.nanoTime()
             try {
                 step(args)
             } finally {
                 script.runtime.profiler.record(script.name, label, System.nanoTime() - started)
-                if (previous == null) current.remove() else current.set(previous)
+                running.execution = previous
             }
         }
     }
@@ -122,11 +123,9 @@ class Execution(
     }
 
     companion object {
-        private val current = ThreadLocal<Execution?>()
-
         /** Suspends the running coroutine and returns what it is resumed with. */
         suspend fun suspend(what: Suspension, function: String): Varargs {
-            val execution = current.get()
+            val execution = Running.get().execution
             val script = Script.current()
             if (execution == null || execution.script !== script || script.loading) {
                 fail("'$function' cannot wait here")

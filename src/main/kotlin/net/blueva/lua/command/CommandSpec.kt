@@ -25,6 +25,9 @@ class CommandSpec(
     val run: LuaFunction?,
     val override: Boolean,
 ) {
+    /** How the profiler and errors name this command. */
+    val label: String = "command /$path"
+
     fun usageLine(label: String): String {
         usage?.let { return it.removePrefix("/") }
         val words = StringBuilder(label)

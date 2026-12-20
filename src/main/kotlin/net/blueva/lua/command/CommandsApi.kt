@@ -17,6 +17,7 @@ import net.blueva.lua.runtime.Runtime
 import net.blueva.lua.runtime.Script
 import net.blueva.lua.runtime.Subject
 import net.blueva.luak.Globals
+import net.blueva.luak.LuaFunction
 import net.blueva.luak.LuaTable
 import net.blueva.luak.LuaValue
 import net.md_5.bungee.chat.ComponentSerializer
@@ -24,7 +25,8 @@ import org.bukkit.command.Command
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
 
-class Context(val sender: CommandSender, val label: String, val args: LuaTable, val usage: String) {
+class Context(val sender: CommandSender, val label: String, val args: LuaTable, private val usageLine: () -> String) {
+    val usage: String by lazy(LazyThreadSafetyMode.NONE, usageLine)
     var failed = false
 }
 
@@ -130,10 +132,9 @@ class CommandsApi(private val runtime: Runtime, private val registry: CommandReg
             path += " " + words[index].lowercase()
             index++
         }
-        val usage = spec.usageLine(path)
         if (!allowed(spec, sender)) return reply(sender, spec.permissionMessage ?: Messages.noPermission)
         if (spec.playersOnly && sender !is Player) return reply(sender, Messages.playersOnly)
-        val run = spec.run ?: return reply(sender, Messages.usage(Text.escape(usage)))
+        val run = spec.run ?: return wrongUsage(sender, spec, path)
 
         // Most commands have no cooldown, so the key is only built for those that do.
         val cooldownKey = if (spec.cooldown > 0) "${script.name}:${spec.path}:${(sender as? Player)?.uniqueId ?: sender.name}" else null
@@ -146,15 +147,32 @@ class CommandsApi(private val runtime: Runtime, private val registry: CommandReg
             }
         }
 
+        // One entry for reading the arguments and running: the gate is re-entrant but not free.
+        script.enter { run(script, spec, sender, label, path, words.drop(index), run, cooldownKey) }
+    }
+
+    private fun wrongUsage(sender: CommandSender, spec: CommandSpec, path: String) =
+        reply(sender, Messages.usage(Text.escape(spec.usageLine(path))))
+
+    private fun run(
+        script: Script,
+        spec: CommandSpec,
+        sender: CommandSender,
+        label: String,
+        path: String,
+        words: List<String>,
+        handler: LuaFunction,
+        cooldownKey: String?,
+    ) {
         val values = try {
-            script.enter { read(spec, words.drop(index), sender) }
+            read(spec, words, sender)
         } catch (error: BadArgument) {
             return reply(sender, Messages.badArgument(error.argument, Text.escape(error.reason)))
-        } ?: return reply(sender, Messages.usage(Text.escape(usage)))
+        } ?: return wrongUsage(sender, spec, path)
 
-        val context = Context(sender, label, values, usage)
+        val context = Context(sender, label, values) { spec.usageLine(path) }
         val subject = (sender as? Player)?.let { Subject.OfEntity(it) } ?: Subject.Global
-        val execution = Execution(script, run, subject, "command /${spec.path}")
+        val execution = Execution(script, handler, subject, spec.label)
         // Held while the handler runs, so a slow one cannot be started twice.
         fun hold() {
             if (cooldownKey != null) cooldowns[cooldownKey] = System.currentTimeMillis() + (spec.cooldown * 1000).toLong()
@@ -162,11 +180,11 @@ class CommandsApi(private val runtime: Runtime, private val registry: CommandReg
         hold()
         execution.onDone = { ok, result ->
             val rejected = ok && result.narg() > 0 && result.arg1().type() == LuaValue.TBOOLEAN && !result.arg1().toboolean()
-            if (rejected) reply(sender, Messages.usage(Text.escape(usage)))
+            if (rejected) wrongUsage(sender, spec, path)
             if (!ok) reply(sender, Messages.commandError)
             if (!ok || rejected || context.failed) cooldownKey?.let { cooldowns.remove(it) } else hold()
         }
-        execution.start(script.enter { varargs(contextType.wrap(context)) })
+        execution.start(contextType.wrap(context))
     }
 
     /** Null when the words do not fit the declared arguments. */
@@ -232,7 +250,7 @@ class CommandsApi(private val runtime: Runtime, private val registry: CommandReg
         script.enter {
             val values = LuaTable()
             spec.args.orEmpty().zip(words).forEach { values.set(it.first.name, lua(it.second)) }
-            val context = contextType.wrap(Context(sender, label, values, spec.usageLine(label)))
+            val context = contextType.wrap(Context(sender, label, values) { spec.usageLine(label) })
             val result = argument.suggest!!.call(context)!!
             if (result is LuaTable) (1..result.rawlen()).map { result.get(it)!!.tojstring() } else emptyList()
         }
