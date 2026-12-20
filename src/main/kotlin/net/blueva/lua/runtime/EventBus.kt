@@ -29,7 +29,6 @@ class Subscription(
 class EventBus(private val runtime: Runtime) {
     private val handlers = ConcurrentHashMap<String, List<Subscription>>()
     private val order = compareBy<Subscription>({ it.priority }, { it.script.order }, { it.sequence })
-    private val depth = ThreadLocal.withInitial { 0 }
 
     /** Told when a name starts or stops having handlers at a priority, to (un)register the server listener. */
     var listening: ((name: String, priority: Priority, wanted: Boolean) -> Unit)? = null
@@ -58,7 +57,8 @@ class EventBus(private val runtime: Runtime) {
     /** Runs the handlers of [spec] for [source]. A null priority means all of them. */
     fun dispatch(spec: EventSpec, source: Any, priority: Priority? = null, only: Script? = null, subject: () -> Subject) {
         val list = handlers[spec.name] ?: return
-        val level = depth.get()
+        val running = Running.get()
+        val level = running.eventDepth
         var resolved: Subject? = null
         for (subscription in list) {
             if (priority != null && subscription.priority != priority) continue
@@ -84,11 +84,11 @@ class EventBus(private val runtime: Runtime) {
             execution.onDone = { ok, _ ->
                 if (!ok && subscription.failClosed && spec.cancellable && !event.frozen) spec.setCancelled(source, true)
             }
-            depth.set(level + 1)
+            running.eventDepth = level + 1
             try {
                 execution.start(script.enter { varargs(event.lua()) })
             } finally {
-                depth.set(level)
+                running.eventDepth = level
             }
         }
     }

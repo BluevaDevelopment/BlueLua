@@ -5,6 +5,9 @@ internal class Running {
     var script: Script? = null
     var execution: Execution? = null
 
+    /** How many event handlers are running inside one another. */
+    var eventDepth = 0
+
     companion object {
         private val perThread = ThreadLocal.withInitial { Running() }
 
