@@ -2,6 +2,7 @@ package net.blueva.lua
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import net.blueva.lua.api.data.PersistentData
 import net.blueva.lua.api.entity.Entities
 import net.blueva.lua.api.entity.PlayerExtensions
@@ -81,4 +82,19 @@ class ApiSnapshotTest {
             assertEquals(file.readText(), generated)
         }
     }
+
+    @Test
+    fun `level 1 keeps everything it was frozen with`() {
+        // level1.d.lua is never regenerated: additions are free, anything missing or retyped is a break.
+        val frozen = File("src/test/resources/level1.d.lua")
+        val missing = declarations(frozen) - declarations(file)
+        assertTrue(missing.isEmpty(), "removed or changed in level 1:\n" + missing.joinToString("\n"))
+    }
+
+    private fun declarations(stubs: File): Set<String> =
+        stubs.readText().split("\n\n").flatMap { block ->
+            val lines = block.lines().filter { it.isNotBlank() && it != "---@meta" && !it.startsWith("-- ") }
+            val owner = lines.firstOrNull { it.startsWith("---@class ") }.orEmpty()
+            lines.map { "$owner $it" }
+        }.toSet()
 }
