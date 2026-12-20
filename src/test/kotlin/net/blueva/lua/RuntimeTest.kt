@@ -19,6 +19,17 @@ class RuntimeTest {
     }
 
     @Test
+    fun reloadingEverythingUnloadsDeletedScripts() {
+        val h = Harness()
+        h.script("gone", """on("test.go", function() print("still here") end) on("script.unload", function() print("bye") end)""")
+        h.load()
+        java.io.File(h.folder, "scripts/gone.lua").delete()
+        h.load()
+        h.eval("""events.emit("test.go")""")
+        assertEquals(listOf("bye"), h.prints())
+    }
+
+    @Test
     fun waitSuspendsAndResumes() {
         val h = Harness()
         h.script("a", """on("test.go", function() print("before") wait("1s") print("after") end)""")

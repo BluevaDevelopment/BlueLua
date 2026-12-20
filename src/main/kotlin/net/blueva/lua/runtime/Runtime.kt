@@ -68,6 +68,8 @@ class Runtime(val host: Host) {
     fun loadAll() = locked {
         val (units, broken) = discover()
         val (ordered, cycles) = Projects.order(units)
+        // Deleted since the last load. A broken one is not: it keeps its running version.
+        for (name in scripts.keys.toList().asReversed()) if (name !in units && name !in broken) unload(name, "reload")
         order.clear()
         ordered.forEachIndexed { index, unit -> order[unit.name] = index }
         failures.clear()
