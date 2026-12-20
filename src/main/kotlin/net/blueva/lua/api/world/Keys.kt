@@ -29,10 +29,16 @@ object Keys {
 
     private fun clean(key: String) = key.lowercase().removePrefix("minecraft:")
 
-    fun material(key: String): Material =
-        Material.matchMaterial(clean(key))?.takeUnless { it.name.startsWith("LEGACY_") } ?: fail("unknown material '$key'")
+    // Matching normalises the name with a regular expression; scripts repeat a handful of them in loops.
+    private val materials = java.util.concurrent.ConcurrentHashMap<String, Material>()
 
-    fun isMaterial(key: String): Boolean = Material.matchMaterial(clean(key)) != null
+    private fun match(key: String): Material? =
+        materials[key] ?: Material.matchMaterial(clean(key))?.also { materials[key] = it }
+
+    fun material(key: String): Material =
+        match(key)?.takeUnless { it.name.startsWith("LEGACY_") } ?: fail("unknown material '$key'")
+
+    fun isMaterial(key: String): Boolean = match(key) != null
 
     fun of(material: Material): String = material.key.key
 
