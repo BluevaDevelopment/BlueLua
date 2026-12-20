@@ -24,7 +24,7 @@ class ConfigApi(private val dataFolder: (Script) -> File) : ApiModule {
 
     private fun configFile(): File {
         val script = Script.current()
-        return if (script.project) File(script.source, "config.yml") else File(dataFolder(script), "config.yml")
+        return if (script.project) File(script.source, "settings.yml") else File(dataFolder(script), "settings.yml")
     }
 
     /** Missing keys are filled from the defaults and written back. */

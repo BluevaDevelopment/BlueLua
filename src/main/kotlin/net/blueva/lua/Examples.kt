@@ -6,10 +6,10 @@ import java.io.File
 object Examples {
     val files = mapOf(
         "coinshop" to listOf(
-            "project.yml", "config.yml", "main.lua", "settings.lua", "wallet.lua",
+            "project.yml", "settings.yml", "main.lua", "settings.lua", "wallet.lua",
             "commands/coins.lua", "menus/shop.lua", "events/mining.lua",
         ),
-        "ranks" to listOf("project.yml", "config.yml", "main.lua"),
+        "ranks" to listOf("project.yml", "settings.yml", "main.lua"),
     )
 
     fun copyTo(projects: File) {
