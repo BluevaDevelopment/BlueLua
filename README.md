@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <img alt="Status" src="https://img.shields.io/badge/status-in_development-orange">
+  <img alt="Status" src="https://img.shields.io/badge/status-beta-yellow">
   <img alt="Lua" src="https://img.shields.io/badge/Lua-5.5.1-000080?logo=lua&logoColor=white">
   <img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-7F52FF?logo=kotlin&logoColor=white">
   <img alt="Java" src="https://img.shields.io/badge/Java-17+-ED8B00?logo=openjdk&logoColor=white">
@@ -33,7 +33,7 @@ end)
 It runs on [Luak](https://github.com/BluevaDevelopment/Luak) and
 [BlueFoundation](https://github.com/BluevaDevelopment/BlueFoundation).
 
-> BlueLua is in early development. The API shown here may change until the first release.
+> BlueLua is in beta. The script API is stable: updates only add to it, so your scripts keep working.
 
 ## Commands
 
