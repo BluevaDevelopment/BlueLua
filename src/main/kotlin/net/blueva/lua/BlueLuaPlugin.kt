@@ -28,6 +28,7 @@ import net.blueva.lua.api.service.PermissionsApi
 import net.blueva.lua.api.service.PlaceholdersApi
 import net.blueva.lua.api.service.ServerApi
 import net.blueva.lua.api.ui.BossbarsApi
+import net.blueva.lua.api.ui.DisplayTracker
 import net.blueva.lua.api.ui.HologramsApi
 import net.blueva.lua.api.ui.Menus
 import net.blueva.lua.api.ui.NpcsApi
@@ -71,6 +72,11 @@ class BlueLuaPlugin : JavaPlugin() {
 
     val watching: Boolean get() = watcher?.running == true
 
+    /** Script time per server tick, averaged over the last five seconds. */
+    @Volatile
+    var nanosPerTick = 0L
+        private set
+
     override fun onEnable() {
         saveDefaultConfig()
         val firstRun = !File(dataFolder, "scripts").exists()
@@ -100,6 +106,12 @@ class BlueLuaPlugin : JavaPlugin() {
         Scheduler.runTimerAsync(this, Runnable {
             runtime.stores.flush { name, error -> runtime.report(name, "store", error.message ?: error.toString()) }
         }, interval, interval)
+        var sampled = 0L
+        Scheduler.runTimerAsync(this, Runnable {
+            val total = runtime.profiler.spent.get()
+            nanosPerTick = (total - sampled) / 100
+            sampled = total
+        }, 100, 100)
         watch(config.getBoolean("watch", false))
     }
 
@@ -170,8 +182,9 @@ class BlueLuaPlugin : JavaPlugin() {
         val players = Players(this, runtime, extensions)
         Prompts(this)
         val regions = RegionsApi()
-        val holograms = HologramsApi(this)
-        val npcs = NpcsApi(this)
+        val tracker = DisplayTracker(this)
+        val holograms = HologramsApi(this, tracker)
+        val npcs = NpcsApi(this, tracker)
 
         runtime.modules.addAll(
             listOf(
@@ -211,7 +224,8 @@ class BlueLuaPlugin : JavaPlugin() {
                 ChannelsApi(this),
             ),
         )
+        npcs.listenUnknownEntityClicks()
         val manager = Bukkit.getPluginManager()
-        listOf(menus, npcs, regions).forEach { manager.registerEvents(it, this) }
+        listOf(menus, tracker, npcs, regions).forEach { manager.registerEvents(it, this) }
     }
 }

@@ -183,9 +183,11 @@
 ---@field location Location
 ---@field name string
 ---@field equip fun(self: Npc, item?: Item|string)
+---@field hide fun(self: Npc, player: Player)
 ---@field look_at fun(self: Npc, player: Player)
 ---@field on_click fun(self: Npc, handler: function)
 ---@field remove fun(self: Npc)
+---@field show fun(self: Npc, player: Player)
 ---@field skin fun(self: Npc, player_name: string)
 
 ---@class OfflinePlayer

@@ -70,7 +70,7 @@ class TaskApi(private val runtime: Runtime, private val resolver: SubjectResolve
         globals.set("task", tasks.table())
     }
 
-    private fun create(start: (ScriptTask) -> Unit): ScriptTask {
+    private fun create(kind: String, start: (ScriptTask) -> Unit): ScriptTask {
         val script = Script.current()
         val count = counts.getOrDefault(script, 0)
         if (count >= runtime.host.limits.tasks) fail("too many pending tasks (limit ${runtime.host.limits.tasks})")
@@ -85,6 +85,7 @@ class TaskApi(private val runtime: Runtime, private val resolver: SubjectResolve
                 if (left <= 0) counts.remove(script) else counts[script] = left
             },
         )
+        task.registration.label = "task:$kind"
         return task
     }
 
@@ -108,7 +109,7 @@ class TaskApi(private val runtime: Runtime, private val resolver: SubjectResolve
     private fun once(ticks: Long, subject: Subject, args: Args, functionIndex: Int): LuaValue {
         val function = args.function(functionIndex)
         val rest = args.rest(functionIndex + 1)
-        val task = create { task ->
+        val task = create("after") { task ->
             val scheduler = runtime.host.scheduler
             task.pending = scheduler.later(subject, ticks.coerceAtLeast(1)) {
                 if (scheduler.alive(subject)) run(task, function, subject, rest, false) else task.registration.remove()
@@ -124,7 +125,7 @@ class TaskApi(private val runtime: Runtime, private val resolver: SubjectResolve
         val options = Options(table, "task.every", setOf("delay", "times"))
         val delay = if (options.has("delay")) Durations.ticks(options.duration("delay", 0.0)) else interval
         val times = options.int("times", 0)
-        val task = create { task -> repeat(task, delay.coerceAtLeast(1), interval, times, function, taskType.wrap(task)) }
+        val task = create("every ${Durations.format(interval / 20.0)}") { task -> repeat(task, delay.coerceAtLeast(1), interval, times, function, taskType.wrap(task)) }
         return taskType.wrap(task)
     }
 
@@ -142,7 +143,7 @@ class TaskApi(private val runtime: Runtime, private val resolver: SubjectResolve
     private fun cron(args: Args): LuaValue {
         val schedule = Cron.parse(args.string(1)) ?: args.invalid(1, "not a five field cron expression")
         val function = args.function(2)
-        val task = create { task -> next(task, schedule, function, ZonedDateTime.now()) }
+        val task = create("cron ${args.string(1)}") { task -> next(task, schedule, function, ZonedDateTime.now()) }
         return taskType.wrap(task)
     }
 
@@ -168,7 +169,7 @@ class TaskApi(private val runtime: Runtime, private val resolver: SubjectResolve
         val rest = args.rest(2)
         val script = Script.current()
         if (script.loading) fail("task.spawn cannot run while loading, use task.next_tick")
-        val task = create { }
+        val task = create("spawn") { }
         run(task, function, Subject.Global, rest, false)
         return taskType.wrap(task)
     }

@@ -72,6 +72,11 @@ object Messages {
 
     fun registrations(count: Int) = "<gray>Registrations: <white>$count"
 
+    fun scriptTime(total: String, perTick: String) =
+        "<gray>Time spent in scripts: <white>$total</white>, last 5s: <white>$perTick</white> per tick"
+
+    fun memory(used: Long, max: Long) = "<gray>Server memory: <white>$used</white> of <white>$max</white> MB"
+
     fun watching(enabled: Boolean) = "<gray>File watching: <white>" + if (enabled) "on" else "off"
 
     const val stateDisabled = "<gray>disabled"
@@ -92,6 +97,8 @@ object Messages {
     fun usageOf(registrations: Int, time: String) = "<gray>Registrations: <white>$registrations</white>, time: <white>$time"
 
     fun needs(names: String) = "<gray>Needs: <white>$names"
+
+    fun entry(title: String, value: String) = "<gray>$title: <white>$value"
 
     fun usedBy(names: String) = "<gray>Used by: <white>$names"
 

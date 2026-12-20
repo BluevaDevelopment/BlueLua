@@ -40,7 +40,11 @@ class Timing {
 class Profiler {
     private val timings = ConcurrentHashMap<Pair<String, String>, Timing>()
 
+    /** Only grows, unlike the per script totals that go away on unload. */
+    val spent = java.util.concurrent.atomic.AtomicLong()
+
     fun record(script: String, label: String, nanos: Long) {
+        spent.addAndGet(nanos)
         val timing = timings.getOrPut(script to label) { Timing() }
         timing.calls++
         timing.total += nanos

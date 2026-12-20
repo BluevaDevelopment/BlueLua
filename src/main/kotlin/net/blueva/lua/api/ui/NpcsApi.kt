@@ -14,21 +14,27 @@ import net.blueva.lua.binding.Namespace
 import net.blueva.lua.binding.Options
 import net.blueva.lua.binding.fail
 import net.blueva.lua.runtime.ApiModule
-import net.blueva.lua.runtime.Registration
 import net.blueva.lua.runtime.Script
 import net.blueva.luak.Globals
 import net.blueva.luak.LuaFunction
 import net.blueva.luak.LuaTable
+import org.bukkit.Bukkit
+import org.bukkit.Location
+import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
+import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
+import org.bukkit.event.player.PlayerEvent
 import org.bukkit.plugin.Plugin
 import java.util.UUID
 
-class LiveNpc(val npc: Npc, val script: Script, var name: String, var click: LuaFunction?) {
-    lateinit var registration: Registration
+class LiveNpc(val npc: Npc, val script: Script, var name: String, var click: LuaFunction?) : Display() {
+    override val location: Location get() = npc.location
+    override fun showTo(player: Player) = npc.showTo(player)
+    override fun hideFrom(player: Player) = npc.hideFrom(player)
 }
 
-class NpcsApi(private val plugin: Plugin) : ApiModule, Listener {
+class NpcsApi(private val plugin: Plugin, private val tracker: DisplayTracker) : ApiModule, Listener {
     private val npcType = LuaType<LiveNpc>("Npc")
     private val npcs = HashMap<UUID, LiveNpc>()
     private var npcsReady = false
@@ -59,7 +65,8 @@ class NpcsApi(private val plugin: Plugin) : ApiModule, Listener {
         }
         val live = LiveNpc(npc, script, name, options.function("on_click"))
         npcs[npc.uuid] = live
-        live.registration = script.register {
+        live.registration = script.register({ tracker.add(live) }) {
+            tracker.remove(live)
             npcs.remove(npc.uuid)
             // The library removes an NPC by moving it out of every registry.
             val destroy = npc.javaClass.getMethod("destroy")
@@ -90,18 +97,45 @@ class NpcsApi(private val plugin: Plugin) : ApiModule, Listener {
             val item = Items.optItem(a, 1)
             if (item != null) n.npc.equipment(item) else n.npc.equipment()
         }
+        npcType.method("show", "(player: Player)") { n, a -> n.show(Players.player(a, 1)) }
+        npcType.method("hide", "(player: Player)") { n, a -> n.hide(Players.player(a, 1)) }
         npcType.method("remove", "()") { n, _ -> n.registration.remove() }
     }
 
     @EventHandler
     fun click(event: NpcClickEvent) {
-        val live = npcs[event.npc.uuid] ?: return
+        clicked(npcs[event.npc.uuid] ?: return, event.player, event.clickType.name.lowercase())
+    }
+
+    private fun clicked(live: LiveNpc, player: Player, kind: String) {
         val handler = live.click ?: return
         val click = LuaTable()
-        click.set("player", Players.wrap(event.player))
+        click.set("player", Players.wrap(player))
         click.set("npc", npcType.wrap(live))
-        click.set("click", net.blueva.lua.binding.lua(event.clickType.name.lowercase()))
-        invoke(live.script, handler, "npc click", event.player, click)
+        click.set("click", net.blueva.lua.binding.lua(kind))
+        invoke(live.script, handler, "npc click", player, click)
+    }
+
+    private val lastClick = HashMap<UUID, Long>()
+
+    /** Paper's event: the library's detection misses attacks on 1.21.11. */
+    fun listenUnknownEntityClicks() {
+        @Suppress("UNCHECKED_CAST")
+        val type = runCatching {
+            Class.forName("com.destroystokyo.paper.event.player.PlayerUseUnknownEntityEvent") as Class<out PlayerEvent>
+        }.getOrNull() ?: return
+        Bukkit.getPluginManager().registerEvent(type, this, EventPriority.NORMAL, { _, event ->
+            if (!type.isInstance(event)) return@registerEvent
+            val player = (event as PlayerEvent).player
+            val id = type.getMethod("getEntityId").invoke(event) as Int
+            val live = npcs.values.firstOrNull { it.npc.entityId == id } ?: return@registerEvent
+            val attack = type.getMethod("isAttack").invoke(event) as Boolean
+            // The client sends an interaction once per hand and sometimes twice.
+            val now = System.currentTimeMillis()
+            if (now - (lastClick[player.uniqueId] ?: 0) < 250) return@registerEvent
+            lastClick[player.uniqueId] = now
+            clicked(live, player, if (attack) "left" else "right")
+        }, plugin)
     }
 
     override fun install(script: Script, globals: Globals) {

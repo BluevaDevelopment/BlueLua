@@ -112,6 +112,7 @@ class CommandsApi(private val runtime: Runtime, private val registry: CommandReg
                 registry.unregister(command)
             },
         )
+        registration.label = "command:/$name"
         return commandType.wrap(registration)
     }
 

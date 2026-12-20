@@ -4,7 +4,7 @@ import net.blueva.lua.api.Text
 import net.blueva.lua.api.entity.Players
 import net.blueva.lua.runtime.Outcome
 import net.blueva.lua.runtime.Projects
-import net.blueva.lua.runtime.Runtime
+import net.blueva.lua.runtime.Runtime as ScriptRuntime
 import org.bukkit.command.Command
 import org.bukkit.command.CommandSender
 import org.bukkit.command.TabExecutor
@@ -12,7 +12,7 @@ import org.bukkit.entity.Player
 import java.io.File
 
 /** `/bluelua`: managing scripts from the game or the console. */
-class PluginCommand(private val plugin: BlueLuaPlugin, private val runtime: Runtime) : TabExecutor {
+class PluginCommand(private val plugin: BlueLuaPlugin, private val runtime: ScriptRuntime) : TabExecutor {
     private class Sub(val usage: String, val description: String, val run: (CommandSender, List<String>) -> Unit)
 
     private val subs = linkedMapOf(
@@ -83,7 +83,10 @@ class PluginCommand(private val plugin: BlueLuaPlugin, private val runtime: Runt
         send(sender, Messages.version(plugin.description.version, Projects.API_LEVEL))
         line(sender, Messages.counts(runtime.loaded().size, runtime.failures().size, runtime.disabled().size))
         line(sender, Messages.registrations(runtime.loaded().sumOf { it.registrationCount }))
-        line(sender, "<gray>Time spent in scripts: <white>${millis(runtime.profiler.total())}")
+        line(sender, Messages.scriptTime(millis(runtime.profiler.spent.get()), millis(plugin.nanosPerTick)))
+        val jvm = Runtime.getRuntime()
+        val used = (jvm.totalMemory() - jvm.freeMemory()) / 1_048_576
+        line(sender, Messages.memory(used, jvm.maxMemory() / 1_048_576))
         line(sender, Messages.watching(plugin.watching))
     }
 
@@ -117,6 +120,12 @@ class PluginCommand(private val plugin: BlueLuaPlugin, private val runtime: Runt
         line(sender, Messages.kind(script.project, script.meta.api))
         line(sender, Messages.usageOf(script.registrationCount, millis(runtime.profiler.total(name))))
         if (script.meta.depends.isNotEmpty()) line(sender, Messages.needs(script.meta.depends.joinToString()))
+        for ((title, kind) in listOf(Messages.commandList to "command", "Events" to "event", "Tasks" to "task")) {
+            val found = script.labels(kind).groupingBy { it }.eachCount()
+            if (found.isEmpty()) continue
+            val text = found.entries.joinToString { (label, count) -> if (count > 1) "$label x$count" else label }
+            line(sender, Messages.entry(title, safe(text)))
+        }
         val dependents = runtime.dependents(name)
         if (dependents.isNotEmpty()) line(sender, Messages.usedBy(dependents.joinToString()))
         if (failure != null) line(sender, Messages.lastReload(safe(failure)))

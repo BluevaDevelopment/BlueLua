@@ -18,6 +18,7 @@ import net.blueva.lua.api.service.PermissionsApi
 import net.blueva.lua.api.service.PlaceholdersApi
 import net.blueva.lua.api.service.ServerApi
 import net.blueva.lua.api.ui.BossbarsApi
+import net.blueva.lua.api.ui.DisplayTracker
 import net.blueva.lua.api.ui.HologramsApi
 import net.blueva.lua.api.ui.Menus
 import net.blueva.lua.api.ui.NpcsApi
@@ -59,8 +60,8 @@ class ApiSnapshotTest {
             SidebarsApi(plugin)
             BossbarsApi()
             TablistApi()
-            HologramsApi(plugin)
-            NpcsApi(plugin)
+            HologramsApi(plugin, DisplayTracker(plugin))
+            NpcsApi(plugin, DisplayTracker(plugin))
             RegionsApi()
             RecipesApi()
             Constructors()

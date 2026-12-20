@@ -108,6 +108,7 @@ class EventsApi(private val runtime: Runtime, private val catalog: EventCatalog)
             { runtime.events.add(subscription) },
             { runtime.events.remove(subscription) },
         )
+        subscription.registration.label = "event:$name"
         return subscriptionType.wrap(subscription)
     }
 

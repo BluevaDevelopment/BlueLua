@@ -24,6 +24,9 @@ class Registration internal constructor(
 ) {
     val active: Boolean get() = dispose != null
 
+    /** `kind:detail`, for the registrations worth listing to a server owner. */
+    var label: String? = null
+
     internal fun start() {
         val start = activate ?: return
         activate = null
@@ -99,6 +102,9 @@ class Script(
     }
 
     val registrationCount: Int get() = registrations.size
+
+    fun labels(kind: String): List<String> =
+        registrations.mapNotNull { it.label }.filter { it.startsWith("$kind:") }.map { it.substringAfter(':') }
 
     /** Runs [block] as this script; every entry into Lua goes through here. */
     fun <T> enter(block: () -> T): T {
