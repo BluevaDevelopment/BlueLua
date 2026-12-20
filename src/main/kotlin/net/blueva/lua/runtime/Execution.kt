@@ -3,6 +3,7 @@ package net.blueva.lua.runtime
 import net.blueva.lua.binding.fail
 import net.blueva.lua.binding.lua
 import net.blueva.lua.binding.varargs
+import net.blueva.luak.LuaClosure
 import net.blueva.luak.LuaError
 import net.blueva.luak.LuaThread
 import net.blueva.luak.LuaValue
@@ -19,11 +20,12 @@ sealed class Suspension {
 /** One handler, command or task run, as a coroutine that may wait. */
 class Execution(
     val script: Script,
-    private val function: LuaValue,
+    private var function: LuaValue,
     val subject: Subject,
     private val label: String,
 ) {
-    private val thread = LuaThread(script.globals, function)
+    // Only made if the function cannot run without one.
+    private val thread by lazy(LazyThreadSafetyMode.NONE) { LuaThread(script.globals, function) }
 
     /** Called the first time it suspends, when the event that started it is about to end. */
     var onSuspend: (() -> Unit)? = null
@@ -34,7 +36,7 @@ class Execution(
     private var pending: Cancellable? = null
     private var registration: Registration? = null
 
-    fun start(args: Varargs): Varargs? = resume(args)
+    fun start(args: Varargs): Varargs? = resume(args, first = true)
 
     fun cancel() {
         if (finished) return
@@ -43,7 +45,7 @@ class Execution(
         complete(false, LuaValue.NONE!!)
     }
 
-    private fun resume(args: Varargs): Varargs? {
+    private fun resume(args: Varargs, first: Boolean = false): Varargs? {
         if (finished || cancelled || script.closed) return null
         return script.enter {
             val running = Running.get()
@@ -51,11 +53,34 @@ class Execution(
             running.execution = this
             val started = System.nanoTime()
             try {
-                step(args)
+                if (first) begin(args) else step(args)
             } finally {
                 script.runtime.profiler.record(script.name, label, System.nanoTime() - started)
                 running.execution = previous
             }
+        }
+    }
+
+    /** Handlers that never wait or call out, the usual filter, finish here with no coroutine. */
+    private fun begin(args: Varargs): Varargs? {
+        val closure = function as? LuaClosure
+        if (closure == null || args.narg() > 1) return step(args)
+        val outcome = try {
+            closure.startDirect(args.arg1())
+        } catch (error: LuaError) {
+            // What a coroutine would have answered with.
+            val message = error.messageObject?.tojstring() ?: error.message ?: error.toString()
+            script.runtime.report(script, label, message)
+            complete(false, varargs(message))
+            return null
+        }
+        return when (outcome) {
+            null -> step(args)
+            is LuaClosure.Rest -> {
+                function = outcome
+                step(LuaValue.NONE!!)
+            }
+            else -> (outcome as Varargs).also { complete(true, it) }
         }
     }
 

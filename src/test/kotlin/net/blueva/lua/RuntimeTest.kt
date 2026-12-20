@@ -30,6 +30,36 @@ class RuntimeTest {
     }
 
     @Test
+    fun handlersReportTheSameErrorWithOrWithoutACoroutine() {
+        val h = Harness()
+        // The call to tostring keeps the second one off the direct path.
+        h.script("a", """
+            on("test.go", function() local t = {} return t.a.b end)
+            on("test.other", function() tostring(1) local t = {} return t.a.b end)
+        """.trimIndent())
+        h.load()
+        h.eval("""events.emit("test.go")""")
+        h.eval("""events.emit("test.other")""")
+        val messages = h.runtime.errors.recent("a").map { it.message.substringAfter(": ") }
+        assertEquals(2, h.runtime.errors.recent("a").size)
+        assertEquals(1, messages.toSet().size, messages.toString())
+    }
+
+    @Test
+    fun aHandlerThatStartsDirectlyCanStillWaitInAMetamethod() {
+        val h = Harness()
+        h.script("a", """
+            local proxy = setmetatable({}, { __index = function() wait("1t") return "late" end })
+            on("test.go", function() local v = proxy.x print(v) end)
+        """.trimIndent())
+        h.load()
+        h.eval("""events.emit("test.go")""")
+        assertEquals(emptyList(), h.prints())
+        h.scheduler.advance(1)
+        assertEquals(listOf("late"), h.prints())
+    }
+
+    @Test
     fun waitSuspendsAndResumes() {
         val h = Harness()
         h.script("a", """on("test.go", function() print("before") wait("1s") print("after") end)""")
