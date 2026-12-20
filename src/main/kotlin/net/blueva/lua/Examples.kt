@@ -18,7 +18,7 @@ object Examples {
                 val target = File(projects, "$project/$path")
                 if (target.exists()) continue
                 target.parentFile.mkdirs()
-                javaClass.getResourceAsStream("/examples/$project/$path")!!.use { input ->
+                javaClass.getResourceAsStream("/projects/$project/$path")!!.use { input ->
                     target.outputStream().use { input.copyTo(it) }
                 }
             }

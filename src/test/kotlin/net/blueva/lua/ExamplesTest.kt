@@ -7,7 +7,7 @@ import kotlin.test.assertEquals
 class ExamplesTest {
     @Test
     fun `every bundled example file is listed and compiles`() {
-        val root = File("src/main/resources/examples")
+        val root = File("src/main/resources/projects")
         val harness = Harness()
         for ((name, files) in Examples.files) {
             val source = File(root, name)
