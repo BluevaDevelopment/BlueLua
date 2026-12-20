@@ -59,7 +59,8 @@ class PluginCommand(private val plugin: BlueLuaPlugin, private val runtime: Runt
                 if (!allowed(sender, sub)) return emptyList()
                 when (sub) {
                     "reload" -> runtime.names() + listOf("all", "config")
-                    "info", "check", "errors", "profile", "disable" -> runtime.names()
+                    "check" -> runtime.names() + "all"
+                    "info", "errors", "profile", "disable" -> runtime.names()
                     "enable" -> runtime.disabled().toList()
                     "watch" -> listOf("on", "off")
                     else -> emptyList()
@@ -161,7 +162,7 @@ class PluginCommand(private val plugin: BlueLuaPlugin, private val runtime: Runt
     }
 
     private fun check(sender: CommandSender, args: List<String>) {
-        val problems = runtime.check(args.firstOrNull())
+        val problems = runtime.check(args.firstOrNull()?.takeUnless { it == "all" })
         if (problems.isEmpty()) return send(sender, Messages.noProblems)
         send(sender, Messages.problemsFound)
         problems.forEach { (name, reason) -> line(sender, "<white>$name</white> <red>${safe(reason)}") }
