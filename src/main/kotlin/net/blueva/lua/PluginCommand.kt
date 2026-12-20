@@ -12,7 +12,7 @@ import org.bukkit.entity.Player
 import java.io.File
 
 /** `/bluelua`: managing scripts from the game or the console. */
-class PluginCommand(private val plugin: BlueLuaPlugin, private val runtime: ScriptRuntime) : TabExecutor {
+class PluginCommand(private val app: BlueLua, private val runtime: ScriptRuntime) : TabExecutor {
     private class Sub(val usage: String, val description: String, val run: (CommandSender, List<String>) -> Unit)
 
     private val subs = linkedMapOf(
@@ -80,14 +80,14 @@ class PluginCommand(private val plugin: BlueLuaPlugin, private val runtime: Scri
     }
 
     private fun status(sender: CommandSender, args: List<String>) {
-        send(sender, Messages.version(plugin.description.version, Projects.API_LEVEL))
+        send(sender, Messages.version(app.plugin.description.version, Projects.API_LEVEL))
         line(sender, Messages.counts(runtime.loaded().size, runtime.failures().size, runtime.disabled().size))
         line(sender, Messages.registrations(runtime.loaded().sumOf { it.registrationCount }))
-        line(sender, Messages.scriptTime(millis(runtime.profiler.spent.get()), millis(plugin.nanosPerTick)))
+        line(sender, Messages.scriptTime(millis(runtime.profiler.spent.get()), millis(app.nanosPerTick)))
         val jvm = Runtime.getRuntime()
         val used = (jvm.totalMemory() - jvm.freeMemory()) / 1_048_576
         line(sender, Messages.memory(used, jvm.maxMemory() / 1_048_576))
-        line(sender, Messages.watching(plugin.watching))
+        line(sender, Messages.watching(app.watching))
     }
 
     private fun list(sender: CommandSender, args: List<String>) {
@@ -144,7 +144,7 @@ class PluginCommand(private val plugin: BlueLuaPlugin, private val runtime: Scri
     private fun reload(sender: CommandSender, args: List<String>) {
         when (val target = args.firstOrNull() ?: "all") {
             "settings" -> {
-                plugin.loadSettings()
+                app.loadSettings()
                 send(sender, Messages.configReloaded)
             }
             "all" -> {
@@ -236,11 +236,11 @@ class PluginCommand(private val plugin: BlueLuaPlugin, private val runtime: Scri
 
     private fun watch(sender: CommandSender, args: List<String>) {
         when (args.firstOrNull()?.lowercase()) {
-            "on" -> plugin.watch(true)
-            "off" -> plugin.watch(false)
+            "on" -> app.watch(true)
+            "off" -> app.watch(false)
             else -> return usage(sender, "watch")
         }
-        send(sender, Messages.watchingNow(plugin.watching))
+        send(sender, Messages.watchingNow(app.watching))
     }
 
     private fun millis(nanos: Long): String = "%.2f ms".format(java.util.Locale.ROOT, nanos / 1_000_000.0)

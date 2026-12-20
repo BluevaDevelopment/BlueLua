@@ -66,7 +66,8 @@ import org.bukkit.util.Vector
 import java.io.File
 import java.util.UUID
 
-class BlueLuaPlugin : JavaPlugin() {
+/** The plugin itself, created once its libraries are on the classpath. */
+class BlueLua(val plugin: JavaPlugin) {
     private var runtime: Runtime? = null
     private var events: BukkitEvents? = null
     private var placeholders: PlaceholdersApi? = null
@@ -80,13 +81,13 @@ class BlueLuaPlugin : JavaPlugin() {
     var nanosPerTick = 0L
         private set
 
-    override fun onEnable() {
-        val firstRun = !File(dataFolder, "scripts").exists()
-        val host = Host(dataFolder, logger, BukkitScheduler(this))
+    fun enable() {
+        val firstRun = !File(plugin.dataFolder, "scripts").exists()
+        val host = Host(plugin.dataFolder, plugin.logger, BukkitScheduler(plugin))
         host.scriptsFolder.mkdirs()
         host.projectsFolder.mkdirs()
         if (firstRun) {
-            saveResource("scripts/welcome.lua", false)
+            plugin.saveResource("scripts/welcome.lua", false)
             Examples.copyTo(host.projectsFolder)
         }
 
@@ -97,56 +98,56 @@ class BlueLuaPlugin : JavaPlugin() {
         registerModules(runtime)
 
         val command = PluginCommand(this, runtime)
-        getCommand("bluelua")!!.apply {
+        plugin.getCommand("bluelua")!!.apply {
             setExecutor(command)
             tabCompleter = command
         }
 
         writeStubs()
         runtime.loadAll()
-        logger.info(Messages.loaded(runtime.loaded().size) + failureSummary(runtime))
+        plugin.logger.info(Messages.loaded(runtime.loaded().size) + failureSummary(runtime))
         // Runs on the first tick, once every plugin and world is up.
-        Scheduler.runLater(this, Runnable { runtime.ready() }, 1)
+        Scheduler.runLater(plugin, Runnable { runtime.ready() }, 1)
         val interval = settings.getLong("save_interval", 60).coerceAtLeast(5) * 20
-        Scheduler.runTimerAsync(this, Runnable {
+        Scheduler.runTimerAsync(plugin, Runnable {
             runtime.stores.flush { name, error -> runtime.report(name, "store", error.message ?: error.toString()) }
         }, interval, interval)
         var sampled = 0L
-        Scheduler.runTimerAsync(this, Runnable {
+        Scheduler.runTimerAsync(plugin, Runnable {
             val total = runtime.profiler.spent.get()
             nanosPerTick = (total - sampled) / 100
             sampled = total
         }, 100, 100)
         watch(settings.getBoolean("watch", false))
-        if (settings.getBoolean("metrics", true)) Metrics(this, BSTATS_ID)
+        if (settings.getBoolean("metrics", true)) Metrics(plugin, BSTATS_ID)
         if (settings.getBoolean("check_for_updates", true)) {
-            Scheduler.runAsync(this, Runnable { UpdateChecker(logger).check(description.version) })
+            Scheduler.runAsync(plugin, Runnable { UpdateChecker(plugin.logger).check(plugin.description.version) })
         }
     }
 
     /** Editor definitions matching this exact version, refreshed on every start. */
     private fun writeStubs() {
-        val target = File(dataFolder, "types/bluelua.d.lua")
+        val target = File(plugin.dataFolder, "types/bluelua.d.lua")
         target.parentFile.mkdirs()
-        getResource("bluelua.d.lua")?.use { input -> target.outputStream().use { input.copyTo(it) } }
+        plugin.getResource("bluelua.d.lua")?.use { input -> target.outputStream().use { input.copyTo(it) } }
     }
 
     private fun failureSummary(runtime: Runtime) =
         if (runtime.failures().isEmpty()) "" else Messages.failedCount(runtime.failures().size)
 
-    override fun onDisable() {
+    fun disable() {
         watcher?.stop()
         runtime?.unloadAll("shutdown")
         events?.close()
         placeholders?.close()
         runCatching { NPCs.close() }
         runCatching { Holograms.close() }
-        Scheduler.cancelTasks(this)
+        Scheduler.cancelTasks(plugin)
     }
 
     fun loadSettings() {
-        val file = File(dataFolder, "settings.yml")
-        if (!file.exists()) saveResource("settings.yml", false)
+        val file = File(plugin.dataFolder, "settings.yml")
+        if (!file.exists()) plugin.saveResource("settings.yml", false)
         settings = YamlConfiguration.loadConfiguration(file)
         val host = runtime?.host ?: return
         host.javaAccess = settings.getBoolean("java_access", false)
@@ -156,7 +157,7 @@ class BlueLuaPlugin : JavaPlugin() {
     }
 
     fun watch(enabled: Boolean) {
-        val current = watcher ?: Watcher(this, runtime ?: return).also { watcher = it }
+        val current = watcher ?: Watcher(plugin, runtime ?: return).also { watcher = it }
         if (enabled) current.start() else current.stop()
     }
 
@@ -175,13 +176,13 @@ class BlueLuaPlugin : JavaPlugin() {
     private fun registerModules(runtime: Runtime) {
         val catalog = BukkitEvents()
         events = catalog
-        catalog.attach(this, runtime)
+        catalog.attach(plugin, runtime)
 
         val store = StoreApi(runtime)
-        val menus = Menus(this)
+        val menus = Menus(plugin)
         val server = ServerApi()
         server.eventSupported = { catalog.definition(it) != null }
-        val placeholderApi = PlaceholdersApi(this, runtime)
+        val placeholderApi = PlaceholdersApi(plugin, runtime)
         placeholders = placeholderApi
         val extensions = object : PlayerExtensions {
             override fun open(player: Player, args: Args): Boolean = menus.open(player, args)
@@ -190,12 +191,12 @@ class BlueLuaPlugin : JavaPlugin() {
 
             override fun placeholder(player: Player, text: String): String = placeholderApi.applyPlaceholders(player, text)
         }
-        val players = Players(this, runtime, extensions)
-        Prompts(this)
+        val players = Players(plugin, runtime, extensions)
+        Prompts(plugin)
         val regions = RegionsApi()
-        val tracker = DisplayTracker(this)
-        val holograms = HologramsApi(this, tracker)
-        val npcs = NpcsApi(this, tracker)
+        val tracker = DisplayTracker(plugin)
+        val holograms = HologramsApi(plugin, tracker)
+        val npcs = NpcsApi(plugin, tracker)
 
         runtime.modules.addAll(
             listOf(
@@ -212,12 +213,12 @@ class BlueLuaPlugin : JavaPlugin() {
                 TimeApi(),
                 JsonApi(),
                 YamlApi(),
-                CommandsApi(runtime, CommandRegistry(this)),
+                CommandsApi(runtime, CommandRegistry(plugin)),
                 Constructors(),
                 Worlds,
                 players,
                 menus,
-                SidebarsApi(this),
+                SidebarsApi(plugin),
                 BossbarsApi(),
                 TablistApi(),
                 holograms,
@@ -232,12 +233,12 @@ class BlueLuaPlugin : JavaPlugin() {
                 EconomyApi(),
                 PermissionsApi(),
                 placeholderApi,
-                ChannelsApi(this),
+                ChannelsApi(plugin),
             ),
         )
         npcs.listenUnknownEntityClicks()
         val manager = Bukkit.getPluginManager()
-        listOf(menus, tracker, npcs, regions).forEach { manager.registerEvents(it, this) }
+        listOf(menus, tracker, npcs, regions).forEach { manager.registerEvents(it, plugin) }
     }
 
     private companion object {

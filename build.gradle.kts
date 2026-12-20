@@ -22,7 +22,10 @@ val foundationVersion = "26.49"
 val adventureVersion = "4.26.1"
 
 dependencies {
-    implementation("net.blueva:luak-jvm:$luakVersion")
+    // Everything under implementation is downloaded at startup: list it in RuntimeLibraries too.
+    implementation("net.blueva:luak-jvm:$luakVersion") {
+        exclude(group = "org.apache.bcel") // only for luajc, which is not used
+    }
     implementation("net.blueva.foundation:BlueFoundation:$foundationVersion")
     implementation("net.kyori:adventure-text-minimessage:$adventureVersion")
     implementation("net.kyori:adventure-text-serializer-gson:$adventureVersion") {
@@ -60,42 +63,29 @@ tasks.processResources {
 
 tasks.test {
     useJUnitPlatform()
+    val classpath = configurations.runtimeClasspath.get().incoming.artifacts.artifacts
+        .map { it.id.componentIdentifier.displayName }
+    systemProperty("bluelua.runtimeClasspath", classpath.joinToString(","))
     systemProperty("bluelua.updateStubs", System.getProperty("bluelua.updateStubs") ?: "false")
 }
 
-// BlueFoundation talks to the server's own Adventure, so it is relocated apart from our bundled copy.
-val foundation: Configuration by configurations.creating
+// Only the downloader itself and bStats, which refuses to run unrelocated, go inside the jar.
+val bundled: Configuration by configurations.creating
 
 dependencies {
-    foundation("net.blueva.foundation:BlueFoundation:$foundationVersion")
-}
-
-val libs = "net.blueva.lua.libs"
-
-val foundationJar = tasks.register<com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar>("foundationJar") {
-    archiveClassifier.set("foundation")
-    configurations = listOf(foundation)
-    relocate("net.blueva.foundation", "$libs.foundation")
-    exclude("META-INF/**")
+    bundled("net.blueva.foundation:BlueFoundation-Common:$foundationVersion") { isTransitive = false }
+    bundled("org.bstats:bstats-bukkit:3.2.1")
 }
 
 tasks.shadowJar {
-    archiveClassifier.set("shaded")
-    dependencies { exclude(dependency("net.blueva.foundation:.*:.*")) }
-    relocate("net.blueva.luak", "$libs.luak")
-    relocate("net.blueva.foundation", "$libs.foundation")
-    relocate("net.kyori", "$libs.kyori")
-    relocate("kotlin", "$libs.kotlin")
-    relocate("org.bstats", "$libs.bstats")
-    exclude("META-INF/maven/**", "META-INF/*.kotlin_module")
-    mergeServiceFiles()
-}
-
-val pluginJar = tasks.register<Jar>("pluginJar") {
-    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-    from(tasks.shadowJar.map { zipTree(it.archiveFile) })
-    from(foundationJar.map { zipTree(it.archiveFile) })
+    archiveClassifier.set("")
+    configurations = listOf(bundled)
+    exclude {
+        it.path.startsWith("net/blueva/foundation/") && !it.path.startsWith("net/blueva/foundation/dependencies")
+    }
+    exclude("META-INF/**")
+    relocate("org.bstats", "net.blueva.lua.libs.bstats")
 }
 
 tasks.jar { archiveClassifier.set("thin") }
-tasks.build { dependsOn(pluginJar) }
+tasks.build { dependsOn(tasks.shadowJar) }
