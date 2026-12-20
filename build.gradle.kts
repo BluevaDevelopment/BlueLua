@@ -14,7 +14,7 @@ repositories {
     mavenCentral()
     maven("https://repo.blueva.net/releases") { content { includeGroupByRegex("net\\.blueva.*") } }
     maven("https://repo.papermc.io/repository/maven-public/")
-    maven("https://repo.extendedclip.com/releases/") { content { includeGroup("me.clip") } }
+    maven("https://jitpack.io") { content { includeGroup("com.github.PlaceholderAPI") } }
 }
 
 val luakVersion = "26.14"
@@ -32,7 +32,7 @@ dependencies {
     implementation("net.kyori:adventure-text-serializer-plain:$adventureVersion")
 
     compileOnly("io.papermc.paper:paper-api:1.18.2-R0.1-SNAPSHOT")
-    compileOnly("me.clip:placeholderapi:2.11.6")
+    compileOnly("com.github.PlaceholderAPI:PlaceholderAPI:2.11.6") { isTransitive = false }
 
     testImplementation(kotlin("test"))
     testImplementation("io.papermc.paper:paper-api:1.18.2-R0.1-SNAPSHOT")
