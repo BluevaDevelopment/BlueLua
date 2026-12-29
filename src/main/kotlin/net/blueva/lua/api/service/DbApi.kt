@@ -50,6 +50,9 @@ private fun parameter(value: LuaValue): Any? = when (value.type()) {
 
 private fun parameters(args: Args, from: Int): List<Any?> = (from..args.count).map { parameter(args.value(it)) }
 
+/** Servers bundle the MySQL driver only, and it speaks to MariaDB too. */
+internal fun mysqlUrl(host: String, port: Int, database: String) = "jdbc:mysql://$host:$port/$database"
+
 class DbApi(private val dataFolder: (Script) -> File) : ApiModule {
     private val databaseType = LuaType<Database>("Database").apply {
         suspendMethod("query", "(sql: string, ...: any): table[]") { db, args ->
@@ -152,7 +155,7 @@ class DbApi(private val dataFolder: (Script) -> File) : ApiModule {
                 val name = options.string("database") ?: fail("db.open needs a database name")
                 runCatching { Class.forName("com.mysql.cj.jdbc.Driver") }
                 Database(
-                    "jdbc:$type://$host:${options.int("port", 3306)}/$name",
+                    mysqlUrl(host, options.int("port", 3306), name),
                     options.string("user", "root"),
                     options.string("password", ""),
                 )

@@ -30,6 +30,13 @@ import org.bukkit.plugin.Plugin
 private fun tables(value: LuaTable?): List<LuaTable> =
     value?.list().orEmpty().map { it as? LuaTable ?: fail("expected a list of tables") }
 
+/** Bedrock answers a dropdown with its index from 0; scripts get the text, as in dialogs. */
+internal fun formValues(answers: Map<String, Any?>, dropdowns: Map<String, List<String>>): Map<String, Any?> =
+    answers.filterValues { it != null }.mapValues { (id, value) ->
+        val choices = dropdowns[id] ?: return@mapValues value
+        value.toString().toDoubleOrNull()?.let { choices.getOrNull(it.toInt()) } ?: value
+    }
+
 /** Bedrock forms and Java dialogs, added to the Player type. */
 class Prompts(private val plugin: Plugin) {
     init {
@@ -60,10 +67,10 @@ class Prompts(private val plugin: Plugin) {
         val form = if (inputs != null) {
             val builder = CustomForm.builder().title(title)
             if (content.isNotEmpty()) builder.label(content)
-            for (input in tables(inputs)) formInput(builder, input)
+            val dropdowns = HashMap<String, List<String>>()
+            for (input in tables(inputs)) formInput(builder, input, dropdowns)
             builder.onSubmit { who, response ->
-                val values = response.asMap().filterValues { it != null }
-                answer(script, submit, who, mapTable(values))
+                answer(script, submit, who, mapTable(formValues(response.asMap(), dropdowns)))
             }
             builder.onClosed { answer(script, closed, it) }
             builder.build()
@@ -90,7 +97,7 @@ class Prompts(private val plugin: Plugin) {
         return Forms.send(plugin, player, form)
     }
 
-    private fun formInput(builder: CustomForm.Builder, table: LuaTable) {
+    private fun formInput(builder: CustomForm.Builder, table: LuaTable, dropdowns: MutableMap<String, List<String>>) {
         val options = Options(table, "form input", setOf("id", "type", "label", "default", "min", "max", "step", "options", "placeholder"))
         val id = options.string("id") ?: fail("every input needs an id")
         val label = Text.legacy(options.string("label", id)!!)
@@ -106,6 +113,7 @@ class Prompts(private val plugin: Plugin) {
             }
             "dropdown" -> {
                 val choices = options.strings("options") ?: fail("a dropdown needs options")
+                dropdowns[id] = choices
                 builder.dropdown(id, label, choices, choices.indexOf(options.string("default")).coerceAtLeast(0))
             }
             else -> fail("unknown input type '$type'")
