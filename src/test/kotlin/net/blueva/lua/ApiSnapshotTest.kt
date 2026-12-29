@@ -35,6 +35,7 @@ import net.blueva.lua.api.world.Worlds
 import net.blueva.lua.command.CommandRegistry
 import net.blueva.lua.command.CommandsApi
 import net.blueva.lua.events.BukkitEvents
+import net.blueva.lua.runtime.EventObject
 import org.bukkit.plugin.Plugin
 import java.io.File
 import java.lang.reflect.Proxy
@@ -54,7 +55,7 @@ class ApiSnapshotTest {
                 override fun data(uuid: java.util.UUID): Any = uuid
                 override fun placeholder(player: org.bukkit.entity.Player, text: String) = text
             }
-            listOf<Any>(Entities, Items, Inventories, Blocks, Position, Worlds, PersistentData)
+            listOf<Any>(Entities, Items, Inventories, Blocks, Position, Worlds, PersistentData, EventObject)
             Players(plugin, harness.runtime, extensions)
             Prompts(plugin)
             Menus(plugin)

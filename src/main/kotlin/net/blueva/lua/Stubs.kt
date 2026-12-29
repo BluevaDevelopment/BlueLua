@@ -12,6 +12,7 @@ object Stubs {
         appendLine("---@alias duration number|string seconds, or text such as \"10t\", \"500ms\", \"5s\", \"2m\"")
         appendLine()
         for ((name, type) in ApiRegistry.types) {
+            if (name == "Event") continue // written below, with its fields
             val parent = type.parentName()?.let { ": $it" } ?: ""
             appendLine("---@class $name$parent")
             val inherited = type.parentName()?.let { ApiRegistry.types[it]?.describeApi()?.toSet() }.orEmpty()
