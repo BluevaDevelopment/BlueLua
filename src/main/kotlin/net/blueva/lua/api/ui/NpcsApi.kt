@@ -22,6 +22,7 @@ import net.blueva.luak.Globals
 import net.blueva.luak.LuaFunction
 import net.blueva.luak.LuaTable
 import org.bukkit.Bukkit
+import org.bukkit.ChatColor
 import org.bukkit.Location
 import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
@@ -90,7 +91,7 @@ class NpcsApi(private val plugin: Plugin, private val tracker: DisplayTracker) :
     private var npcsReady = false
 
     private val npcNamespace = Namespace("npcs").apply {
-        function("create", "(location: Location, options?: { name?: string, skin?: string, look_at_players?: boolean, on_click?: function }): Npc") {
+        function("create", "(location: Location, options?: { name?: string, skin?: string, look_at_players?: boolean, glow?: string, on_click?: function }): Npc") {
             npc(it)
         }
     }
@@ -102,7 +103,8 @@ class NpcsApi(private val plugin: Plugin, private val tracker: DisplayTracker) :
     private fun npc(args: Args): Any {
         val script = Script.current()
         val location = Position.location(args, 1)
-        val options = Options(args.optTable(2), "npcs.create", setOf("name", "skin", "look_at_players", "on_click"))
+        val options = Options(args.optTable(2), "npcs.create", setOf("name", "skin", "look_at_players", "glow", "on_click"))
+        val glow = options.string("glow")?.let(::glowColor)
         if (!npcsReady) {
             NPCs.init(plugin)
             Holograms.init(plugin)
@@ -129,14 +131,21 @@ class NpcsApi(private val plugin: Plugin, private val tracker: DisplayTracker) :
         options.string("skin")?.let { skin ->
             Skin.fetchByName(plugin, skin) { fetched -> if (live.registration.active && fetched != null) npc.skin(fetched) }
         }
+        if (glow != null) npc.glow(glow)
         if (options.boolean("look_at_players", false)) npc.lookAtClosestPlayer(true)
         return npcType.wrap(live)
     }
+
+    private fun glowColor(name: String): ChatColor =
+        ChatColor.values().firstOrNull { it.isColor && it.name.equals(name, true) } ?: fail("unknown glow color '$name'")
 
     private fun register() {
         npcType.field("name", "string", { n, a -> n.rename(a.string(1)) }) { it.name }
         npcType.field("location", "Location", { n, a -> n.move(Position.location(a, 1)) }) {
             Position.wrap(it.npc.location)
+        }
+        npcType.field("glow", "string?", { n, a -> n.npc.glow(a.optString(1)?.let(::glowColor)) }) {
+            it.npc.glowColor?.name?.lowercase()
         }
         npcType.method("on_click", "(handler: function)") { n, a -> n.click = a.function(1) }
         npcType.method("look_at", "(player: Player)") { n, a -> n.npc.lookAt(Players.player(a, 1)) }

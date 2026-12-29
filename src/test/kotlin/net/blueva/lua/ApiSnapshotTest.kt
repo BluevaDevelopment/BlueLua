@@ -96,6 +96,17 @@ class ApiSnapshotTest {
         stubs.readText().split("\n\n").flatMap { block ->
             val lines = block.lines().filter { it.isNotBlank() && it != "---@meta" && !it.startsWith("-- ") }
             val owner = lines.firstOrNull { it.startsWith("---@class ") }.orEmpty()
-            lines.map { "$owner $it" }
+            lines.flatMap(::splitOptions).map { "$owner $it" }
         }.toSet()
+
+    /** One entry per optional key, so a new option is an addition and a new required one is a break. */
+    private fun splitOptions(line: String): List<String> {
+        val optional = mutableListOf<String>()
+        val base = Regex("""\{ ([^{}]*) }""").replace(line) { match ->
+            val (free, required) = match.groupValues[1].split(", ").partition { Regex("""^\w+\?: """).containsMatchIn(it) }
+            optional += free
+            "{ ${required.joinToString()} }"
+        }
+        return listOf(base) + optional.map { "$base $it" }
+    }
 }

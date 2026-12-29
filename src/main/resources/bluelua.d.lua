@@ -180,6 +180,7 @@
 ---@field update_every fun(self: Menu, interval: duration, render: function)
 
 ---@class Npc
+---@field glow string?
 ---@field location Location
 ---@field name string
 ---@field equip fun(self: Npc, item?: Item|string)
@@ -421,7 +422,7 @@ log = {}
 menus = {}
 
 ---@class bluelua.npcs
----@field create fun(location: Location, options?: { name?: string, skin?: string, look_at_players?: boolean, on_click?: function }): Npc
+---@field create fun(location: Location, options?: { name?: string, skin?: string, look_at_players?: boolean, glow?: string, on_click?: function }): Npc
 npcs = {}
 
 ---@class bluelua.permissions
