@@ -39,6 +39,9 @@ abstract class Display {
         if (visible && shown.add(player.uniqueId)) showTo(player) else if (!visible) forget(player)
     }
 
+    /** Shows it again to whoever is already seeing it, after gaining a part. */
+    protected fun redraw() = shown.mapNotNull(Bukkit::getPlayer).forEach(::showTo)
+
     /** The client dropped it, or is about to: the next sync sends it again. */
     fun forget(player: Player) {
         if (shown.remove(player.uniqueId)) hideFrom(player)

@@ -1,9 +1,12 @@
 package net.blueva.lua.api.ui
 
+import net.blueva.foundation.hologram.Hologram
+import net.blueva.foundation.hologram.Holograms
 import net.blueva.foundation.npc.NPCs
 import net.blueva.foundation.npc.Npc
 import net.blueva.foundation.npc.Skin
 import net.blueva.foundation.npc.event.NpcClickEvent
+import net.blueva.foundation.scheduler.Scheduler
 import net.blueva.lua.api.Text
 import net.blueva.lua.api.entity.Players
 import net.blueva.lua.api.item.Items
@@ -30,8 +33,55 @@ import java.util.UUID
 
 class LiveNpc(val npc: Npc, val script: Script, var name: String, var click: LuaFunction?) : Display() {
     override val location: Location get() = npc.location
-    override fun showTo(player: Player) = npc.showTo(player)
-    override fun hideFrom(player: Player) = npc.hideFrom(player)
+    private var label: Hologram? = null
+
+    override fun showTo(player: Player) {
+        npc.showTo(player)
+        label?.showTo(player)
+    }
+
+    override fun hideFrom(player: Player) {
+        npc.hideFrom(player)
+        label?.hideFrom(player)
+    }
+
+    /** The vanilla tag has no colors or spaces, so the name is drawn above it. Folia cannot hide that tag. */
+    fun rename(text: String) {
+        name = text
+        npc.name(Text.legacy(text))
+        if (Scheduler.isFoliaRuntime() || !Holograms.isSupported()) {
+            npc.nameVisible(text.isNotEmpty())
+            return
+        }
+        val current = label
+        when {
+            text.isEmpty() -> {
+                current?.destroy()
+                label = null
+            }
+            current != null -> current.text(listOf(Text.legacy(text)))
+            else -> {
+                label = Holograms.create(above(npc.location), listOf(Text.legacy(text)))
+                redraw()
+            }
+        }
+    }
+
+    fun move(to: Location) {
+        npc.teleport(to)
+        label?.teleport(above(to))
+    }
+
+    fun removeLabel() {
+        label?.destroy()
+        label = null
+    }
+
+    private fun above(at: Location) = at.clone().add(0.0, LABEL_HEIGHT, 0.0)
+
+    private companion object {
+        const val LABEL_HEIGHT = 2.05
+    }
 }
 
 class NpcsApi(private val plugin: Plugin, private val tracker: DisplayTracker) : ApiModule, Listener {
@@ -55,19 +105,22 @@ class NpcsApi(private val plugin: Plugin, private val tracker: DisplayTracker) :
         val options = Options(args.optTable(2), "npcs.create", setOf("name", "skin", "look_at_players", "on_click"))
         if (!npcsReady) {
             NPCs.init(plugin)
+            Holograms.init(plugin)
             npcsReady = true
         }
         val name = options.string("name", "")!!
         val npc = try {
-            NPCs.create(location, Text.legacy(name))
+            NPCs.create(location, Text.plain(name))
         } catch (error: Throwable) {
             fail("NPCs are not supported on this server: ${error.message}")
         }
         val live = LiveNpc(npc, script, name, options.function("on_click"))
+        live.rename(name)
         npcs[npc.uuid] = live
         live.registration = script.register({ tracker.add(live) }) {
             tracker.remove(live)
             npcs.remove(npc.uuid)
+            live.removeLabel()
             // The library removes an NPC by moving it out of every registry.
             val destroy = npc.javaClass.getMethod("destroy")
             destroy.isAccessible = true
@@ -81,11 +134,8 @@ class NpcsApi(private val plugin: Plugin, private val tracker: DisplayTracker) :
     }
 
     private fun register() {
-        npcType.field("name", "string", { n, a ->
-            n.name = a.string(1)
-            n.npc.name(Text.legacy(n.name))
-        }) { it.name }
-        npcType.field("location", "Location", { n, a -> n.npc.teleport(Position.location(a, 1)) }) {
+        npcType.field("name", "string", { n, a -> n.rename(a.string(1)) }) { it.name }
+        npcType.field("location", "Location", { n, a -> n.move(Position.location(a, 1)) }) {
             Position.wrap(it.npc.location)
         }
         npcType.method("on_click", "(handler: function)") { n, a -> n.click = a.function(1) }
