@@ -89,7 +89,7 @@ class ProjectApi(private val runtime: Runtime) : ApiModule {
             fail("add '$name' to depends or optional in project.yml before using it")
         }
         if (runtime.active(name) == null) {
-            if (name in script.meta.optional) NIL
+            if (name in script.meta.optional) return NIL
             fail("project '$name' is not loaded")
         }
         return proxy(name, emptyList())

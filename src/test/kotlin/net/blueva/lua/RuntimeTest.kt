@@ -194,6 +194,15 @@ class RuntimeTest {
     }
 
     @Test
+    fun anAbsentOptionalProjectIsNil() {
+        val h = Harness()
+        h.project("shop", "optional: [ranks]", "main.lua" to """print(use("ranks"))""")
+        h.load()
+        assertEquals(emptyMap(), h.runtime.failures())
+        assertEquals(listOf("nil"), h.prints())
+    }
+
+    @Test
     fun missingDependenciesAndCyclesAreReported() {
         val h = Harness()
         h.project("a", "depends: [b]", "main.lua" to "")
