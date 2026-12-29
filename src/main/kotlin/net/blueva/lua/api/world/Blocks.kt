@@ -51,7 +51,7 @@ object Blocks {
         blockType.field("world", "World") { it.world }
         blockType.field("location", "Location") { Position.wrap(it.location) }
         blockType.field("light", "integer") { it.lightLevel.toInt() }
-        blockType.field("biome", "string", { b, a -> b.biome = Keys.biome(a.string(1)) }) { it.biome }
+        blockType.field("biome", "string", { b, a -> b.biome = Keys.biome(a.string(1)) }) { (it.biome as org.bukkit.Keyed).key.key } // an enum only on older servers
         blockType.field("solid", "boolean") { it.type.isSolid }
         blockType.field("inventory", "Inventory?") { (it.state as? InventoryHolder)?.let { holder -> Items.wrap(holder.inventory) } }
         blockType.field("data", "Data") { PersistentData.ofBlock(it) }

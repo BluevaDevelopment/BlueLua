@@ -11,9 +11,12 @@ import org.bukkit.Bukkit
 
 private object Server
 
+/** From "1.21.11-R0.1-SNAPSHOT" or "26.3.build.278-stable". */
+internal fun gameVersion(bukkit: String): String = Regex("\\d+(\\.\\d+)*").find(bukkit)?.value ?: bukkit
+
 class ServerApi : ApiModule {
     private val serverType = LuaType<Server>("Server").apply {
-        field("version", "string") { Bukkit.getBukkitVersion().substringBefore('-') }
+        field("version", "string") { gameVersion(Bukkit.getBukkitVersion()) }
         field("name", "string") { Bukkit.getName() }
         field("tps", "number") { reflect("getTPS")?.let { (it as DoubleArray)[0] } ?: 20.0 }
         field("mspt", "number") { reflect("getAverageTickTime") ?: 0.0 }
