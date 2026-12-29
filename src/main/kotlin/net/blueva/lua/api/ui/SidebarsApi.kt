@@ -34,7 +34,9 @@ class Sidebar(val script: Script, var title: String, var lines: LuaValue) {
     }
 
     fun show(player: Player) {
-        val board = boards.getOrPut(player.uniqueId) { BfScoreboard(player) }
+        // A relog creates a new player object, and the old board would write to the closed connection.
+        val board = boards[player.uniqueId]?.takeIf { it.player === player }
+            ?: BfScoreboard(player).also { boards[player.uniqueId] = it }
         board.updateTitle(Text.legacy(title))
         board.updateLines(render(player))
     }
@@ -46,7 +48,6 @@ class Sidebar(val script: Script, var title: String, var lines: LuaValue) {
     fun update() {
         for ((uuid, board) in boards.entries.toList()) {
             val player = Bukkit.getPlayer(uuid)
-            // A relog creates a new player object, so the old board is dropped.
             if (player == null || board.player !== player) {
                 boards.remove(uuid)
                 if (player != null) show(player)
