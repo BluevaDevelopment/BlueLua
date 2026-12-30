@@ -18,7 +18,7 @@ repositories {
 }
 
 val luakVersion = "26.15"
-val foundationVersion = "26.52"
+val foundationVersion = "26.53"
 val adventureVersion = "4.26.1"
 
 dependencies {
