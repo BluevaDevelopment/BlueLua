@@ -41,7 +41,8 @@ It runs on [Luak](https://github.com/BluevaDevelopment/Luak) and
 
 ## Links
 
-- Downloads and documentation: [blueva.net](https://blueva.net)
+- Download: [blueva.net/store/blue-lua](https://blueva.net/store/blue-lua)
+- Documentation: [blueva.net/docs/blue-lua](https://blueva.net/docs/blue-lua)
 - Community: [Discord](https://discord.gg/CRFJ32NdcK)
 
 ## License
