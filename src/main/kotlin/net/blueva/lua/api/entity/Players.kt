@@ -1,6 +1,7 @@
 package net.blueva.lua.api.entity
 
 import net.blueva.foundation.menus.bedrock.Bedrock
+import net.blueva.foundation.players.Players as FoundationPlayers
 import net.blueva.lua.api.Text
 import net.blueva.lua.api.item.Inventories
 import net.blueva.lua.api.item.Items
@@ -259,7 +260,7 @@ class Players(private val plugin: Plugin, private val runtime: Runtime, private 
     }
 
     private fun setTime(player: org.bukkit.entity.Entity, time: Any?) {
-        if (time == null) (player as Player).resetPlayerTime() else (player as Player).setPlayerTime(time as Long, false)
+        FoundationPlayers.setTime(player as Player, time as Long?)
     }
 
     private fun title(player: Player, args: Args) {

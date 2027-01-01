@@ -13,7 +13,6 @@ import net.blueva.lua.binding.duration
 import net.blueva.lua.binding.entries
 import net.blueva.lua.binding.fail
 import net.blueva.lua.modern.Displays
-import net.blueva.lua.modern.Mannequins
 import net.blueva.luak.LuaTable
 import net.blueva.luak.LuaValue
 import org.bukkit.Location
@@ -52,16 +51,8 @@ object Appearance {
     var plugin: Plugin? = null
     private val loading = ConcurrentHashMap<UUID, String>()
 
-    // Servers before 1.19.4 and 1.21.9, and Spigot, do not have these types.
+    // Missing before 1.19.4.
     private val displays by lazy { runCatching { Class.forName("org.bukkit.entity.Display") }.isSuccess }
-    private val mannequins by lazy {
-        runCatching {
-            Class.forName("org.bukkit.entity.Mannequin").getMethod("getProfile")
-            Class.forName("io.papermc.paper.datacomponent.item.ResolvableProfile")
-        }.isSuccess
-    }
-
-    fun isMannequin(entity: Entity): Boolean = mannequins && Mannequins.isMannequin(entity)
 
     fun register(type: LuaType<EntityRef>) {
         type.field("invisible", "boolean", { e, a -> setInvisible(e.live(), a.boolean(1)) }) {
@@ -74,10 +65,10 @@ object Appearance {
         type.field("skin", "string|table|nil", { e, a -> setSkin(e.live(), a.value(1)) }) { skin(it.live()) }
         type.field("description", "string?", { e, a ->
             val entity = e.live()
-            if (!isMannequin(entity)) fail("only mannequins have a description")
-            Mannequins.description(entity, a.optString(1)?.takeIf { it.isNotEmpty() }?.let(Text::component))
+            if (!MannequinLooks.isMannequin(entity)) fail("only mannequins have a description")
+            MannequinLooks.description(entity, a.optString(1)?.takeIf { it.isNotEmpty() })
         }) { ref ->
-            ref.live().takeIf(::isMannequin)?.let { Mannequins.description(it) }?.let(Text::fromComponent)
+            ref.live().takeIf(MannequinLooks::isMannequin)?.let { MannequinLooks.description(it) }
         }
         type.method("display", "(options: $DISPLAY)") { e, a -> display(e.live(), a.table(1)) }
     }
@@ -94,7 +85,7 @@ object Appearance {
     private fun skin(entity: Entity): Any? {
         val texture = when {
             entity is Player -> playerSkin(entity)
-            isMannequin(entity) -> Mannequins.texture(entity)
+            MannequinLooks.isMannequin(entity) -> MannequinLooks.texture(entity)
             else -> null
         } ?: return null
         return mapOf("value" to texture.first, "signature" to texture.second)
@@ -107,11 +98,11 @@ object Appearance {
     }
 
     private fun setSkin(entity: Entity, value: LuaValue) {
-        if (!isMannequin(entity)) fail("only mannequins can change their skin")
+        if (!MannequinLooks.isMannequin(entity)) fail("only mannequins can change their skin")
         if (value is LuaTable) {
             val texture = texture(value)
             loading.remove(entity.uniqueId)
-            Mannequins.texture(entity, texture.first, texture.second)
+            MannequinLooks.texture(entity, texture.first, texture.second)
         } else {
             if (value.type() != LuaValue.TSTRING) fail("a skin is a player name or { value = , signature = }")
             val name = value.tojstring()
@@ -127,7 +118,7 @@ object Appearance {
         Skin.fetchByName(owner, name) { skin ->
             // Unless another one was set meanwhile.
             if (loading.remove(entity.uniqueId, name) && skin != null) {
-                Scheduler.runAtEntity(owner, entity, Runnable { Mannequins.texture(entity, skin.value, skin.signature) })
+                Scheduler.runAtEntity(owner, entity, Runnable { MannequinLooks.texture(entity, skin.value, skin.signature) })
             }
         }
     }
