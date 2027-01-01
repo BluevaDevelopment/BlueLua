@@ -171,10 +171,14 @@ class PluginCommand(private val app: BlueLua, private val runtime: ScriptRuntime
     }
 
     private fun check(sender: CommandSender, args: List<String>) {
-        val problems = runtime.check(args.firstOrNull()?.takeUnless { it == "all" })
-        if (problems.isEmpty()) return send(sender, Messages.noProblems)
-        send(sender, Messages.problemsFound)
+        val only = args.firstOrNull()?.takeUnless { it == "all" }
+        val problems = runtime.check(only)
+        val warnings = runtime.warnings(only)
+        if (problems.isEmpty()) send(sender, Messages.noProblems) else send(sender, Messages.problemsFound)
         problems.forEach { (name, reason) -> line(sender, "<white>$name</white> <red>${safe(reason)}") }
+        if (warnings.isEmpty()) return
+        send(sender, Messages.warningsFound)
+        for ((name, list) in warnings) list.forEach { line(sender, "<white>$name</white> <yellow>${safe(it)}") }
     }
 
     private fun run(sender: CommandSender, args: List<String>) {

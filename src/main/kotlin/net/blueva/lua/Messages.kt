@@ -25,7 +25,7 @@ object Messages {
 
     const val disableDescription = "Unloads a script and keeps it off"
 
-    const val checkDescription = "Finds syntax errors without running"
+    const val checkDescription = "Finds errors without running"
 
     const val runDescription = "Runs a line of Lua"
 
@@ -54,6 +54,13 @@ object Messages {
     const val noProblems = "<green>No problems found."
 
     const val problemsFound = "<red>Problems found"
+
+    const val warningsFound = "<yellow>Worth a look"
+
+    fun unknownGlobal(where: String, name: String) = "$where: unknown global '$name'"
+
+    fun undeclaredUse(where: String, name: String) =
+        "$where: '$name' is not in depends or optional of project.yml"
 
     const val badName = "<red>Names may only use a-z, 0-9, _ and -."
 

@@ -2,6 +2,7 @@ package net.blueva.lua.runtime
 
 import net.blueva.lua.Messages
 import net.blueva.lua.binding.Global
+import net.blueva.lua.binding.entries
 import net.blueva.lua.binding.fail
 import net.blueva.lua.binding.lua
 import net.blueva.lua.binding.varargs
@@ -191,6 +192,31 @@ class Runtime(val host: Host) {
         for ((unitName, reason) in broken) if (name == null || unitName == name) result[unitName] = reason
         if (name != null && name !in units && name !in broken) result[name] = Messages.noScript(name)
         result
+    }
+
+    /** Likely mistakes in files that compile, by script. */
+    fun warnings(name: String?): Map<String, List<String>> = locked {
+        val known = globalNames()
+        val globals = Sandbox.create(host.limits, false)
+        val result = sortedMapOf<String, List<String>>()
+        for ((unitName, unit) in discover().first) {
+            if (name != null && unitName != name) continue
+            val lint = Lint(known, unit.meta)
+            val readable = runCatching {
+                for (file in Projects.luaFiles(unit)) lint.add(chunkName(file), globals.compile(file.readText(), "@" + chunkName(file)))
+            }.isSuccess
+            if (readable) lint.warnings().takeIf { it.isNotEmpty() }?.let { result[unitName] = it }
+        }
+        result
+    }
+
+    private fun globalNames(): Set<String> {
+        val script = Script(this, "check", false, host.folder, Meta(), Int.MAX_VALUE)
+        val globals = Sandbox.create(host.limits, host.javaAccess)
+        script.globals = globals
+        for (module in modules) module.install(script, globals)
+        script.close()
+        return globals.entries().map { it.first.tojstring() }.toSet() + Global.all.keys
     }
 
     fun unload(name: String, reason: String) = locked {
