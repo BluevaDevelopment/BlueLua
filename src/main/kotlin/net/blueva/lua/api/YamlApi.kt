@@ -1,10 +1,13 @@
 package net.blueva.lua.api
 
+import com.google.gson.JsonObject
 import net.blueva.lua.binding.Namespace
 import net.blueva.lua.runtime.ApiModule
 import net.blueva.lua.runtime.Json
 import net.blueva.lua.runtime.Script
 import net.blueva.luak.Globals
+import org.bukkit.configuration.ConfigurationSection
+import org.bukkit.configuration.InvalidConfigurationException
 import org.bukkit.configuration.file.YamlConfiguration
 
 class YamlApi : ApiModule {
@@ -25,6 +28,39 @@ object Yaml {
         if (!root.isJsonObject) net.blueva.lua.binding.fail("yaml.encode needs a table with string keys")
         for ((key, value) in root.asJsonObject.entrySet()) yaml.set(key, plain(value))
         return yaml.saveToString()
+    }
+
+    /** [text] with the values of [table]. Comments and keys that did not change stay as they were. */
+    fun update(text: String, table: net.blueva.luak.LuaTable): String {
+        val root = Json.encodeValue(table)
+        if (!root.isJsonObject) return encode(table)
+        val yaml = YamlConfiguration()
+        try {
+            yaml.loadFromString(text)
+        } catch (error: InvalidConfigurationException) {
+            return encode(table)
+        }
+        sync(yaml, root.asJsonObject)
+        return yaml.saveToString()
+    }
+
+    private fun sync(section: ConfigurationSection, values: JsonObject) {
+        for (key in section.getKeys(false)) if (!values.has(key)) section.set(key, null)
+        for ((key, value) in values.entrySet()) {
+            val inner = section.getConfigurationSection(key)
+            if (inner != null && value.isJsonObject) {
+                sync(inner, value.asJsonObject)
+            } else if (!section.contains(key) || !same(normalize(section.get(key)), plain(value))) {
+                section.set(key, plain(value))
+            }
+        }
+    }
+
+    private fun same(a: Any?, b: Any?): Boolean = when {
+        a is Number && b is Number -> a.toDouble() == b.toDouble()
+        a is List<*> && b is List<*> -> a.size == b.size && a.indices.all { same(a[it], b[it]) }
+        a is Map<*, *> && b is Map<*, *> -> a.keys == b.keys && a.keys.all { same(a[it], b[it]) }
+        else -> a == b
     }
 
     fun decode(text: String): net.blueva.luak.LuaValue {

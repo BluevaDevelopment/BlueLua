@@ -18,13 +18,18 @@ class ConfigApi(private val dataFolder: (Script) -> File) : ApiModule {
         function("save", "(values: table)") {
             val file = configFile()
             file.parentFile.mkdirs()
-            file.writeText(Yaml.encode(it.table(1)))
+            write(file, it.table(1))
         }
     }
 
     private fun configFile(): File {
         val script = Script.current()
         return if (script.project) File(script.source, "settings.yml") else File(dataFolder(script), "settings.yml")
+    }
+
+    private fun write(file: File, values: LuaTable) {
+        val previous = if (file.isFile) file.readText() else ""
+        file.writeText(Yaml.update(previous, values))
     }
 
     /** Missing keys are filled from the defaults and written back. */
@@ -42,7 +47,7 @@ class ConfigApi(private val dataFolder: (Script) -> File) : ApiModule {
         val defaults = args.optTable(1) ?: return current
         if (merge(current, defaults) || !file.isFile) {
             file.parentFile.mkdirs()
-            file.writeText(Yaml.encode(current))
+            write(file, current)
         }
         return current
     }
