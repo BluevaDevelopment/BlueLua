@@ -71,6 +71,12 @@ class LuaType<T : Any>(
         operators[metamethod] = function
     }
 
+    /** Writes a field from Kotlin, with the same checks as from Lua. */
+    fun assign(target: T, field: String, value: LuaValue) {
+        val setter = fields.getValue(field).set ?: fail("$typeLabel.$field is read only")
+        setter(target, Args(value, "$typeLabel.$field"))
+    }
+
     fun wrap(value: T): LuaUserdata = LuaValue.userdataOf(Handle(value, this), metatable)
 
     @Suppress("UNCHECKED_CAST")

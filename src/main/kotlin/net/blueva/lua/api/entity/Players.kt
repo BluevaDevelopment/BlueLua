@@ -37,6 +37,7 @@ interface PlayerExtensions {
 }
 
 class Players(private val plugin: Plugin, private val runtime: Runtime, private val extensions: PlayerExtensions) : ApiModule {
+    val views = Views(plugin)
     private val cooldowns = HashMap<String, Long>()
 
     private val players = Namespace("players").apply {
@@ -61,7 +62,8 @@ class Players(private val plugin: Plugin, private val runtime: Runtime, private 
             val permission = args.optString(2)
             val json = Text.json(args.string(1))
             val targets = Bukkit.getOnlinePlayers().filter { permission == null || it.hasPermission(permission) }
-            targets.forEach { send(it, json) }
+            val message = ComponentSerializer.parse(json)
+            targets.forEach { it.spigot().sendMessage(*message) }
             targets.size
         }
     }
@@ -124,6 +126,17 @@ class Players(private val plugin: Plugin, private val runtime: Runtime, private 
         playerType.field("gamemode", "string", { p, a -> p.live().gameMode = Keys.gameMode(a.string(1)) }) {
             it.live().gameMode
         }
+        playerType.field("time", "integer?", { p, a ->
+            val player = p.live()
+            if (a.has(1)) {
+                Overrides.set(player, "time", a.int(1).toLong(), { null }, ::setTime)
+            } else {
+                Overrides.clear(player, "time")
+            }
+        }) { ref ->
+            val player = ref.live()
+            if (player.isPlayerTimeRelative && player.playerTimeOffset == 0L) null else player.playerTime % 24_000
+        }
         playerType.field("compass_target", "Location", { p, a -> p.live().compassTarget = Position.location(a, 1) }) {
             Position.wrap(it.live().compassTarget)
         }
@@ -166,7 +179,7 @@ class Players(private val plugin: Plugin, private val runtime: Runtime, private 
             }
         }
         method("particle", "(key: string, location: Location, options?: table)") { p, a ->
-            Entities.particle(a.string(1), Position.location(a, 2), a.optTable(3), p)
+            Particles.spawn(a.string(1), Position.location(a, 2), a.optTable(3), p)
         }
         method("kick", "(reason?: string)") { p, a -> p.kickPlayer(a.optString(1)?.let(Text::legacy)) }
         method("ban", "(options?: { reason?: string, duration?: duration, kick?: boolean })") { p, a ->
@@ -197,15 +210,16 @@ class Players(private val plugin: Plugin, private val runtime: Runtime, private 
         }
         method("close", "()") { p, _ -> p.closeInventory() }
         method("has_permission", "(node: string): boolean") { p, a -> p.hasPermission(a.string(1)) }
-        method("hide", "(player: Player)") { p, a ->
+        method("hide", "(player: Player, options?: { listed?: boolean })") { p, a ->
             val other = playerType.check(a, 1).live()
-            p.hidePlayer(plugin, other)
+            val listed = Options(a.optTable(2), "Player:hide", setOf("listed")).boolean("listed", false)
+            if (!listed || !views.hideListed(p, other)) p.hidePlayer(plugin, other)
             val script = Script.current()
             val key = "hidden:${p.uniqueId}:${other.uniqueId}"
             if (key !in script.attachments) {
                 val registration = script.register {
                     script.attachments.remove(key)
-                    if (p.isOnline && other.isOnline) p.showPlayer(plugin, other)
+                    if (p.isOnline && other.isOnline) views.show(p, other)
                 }
                 script.attachments[key] = registration
             }
@@ -213,7 +227,11 @@ class Players(private val plugin: Plugin, private val runtime: Runtime, private 
         method("show", "(player: Player)") { p, a ->
             val other = playerType.check(a, 1).live()
             (Script.current().attachments["hidden:${p.uniqueId}:${other.uniqueId}"] as? net.blueva.lua.runtime.Registration)?.remove()
-            p.showPlayer(plugin, other)
+            views.show(p, other)
+        }
+        method("replace_blocks", "(blocks?: table)") { p, a ->
+            val blocks = a.optTable(1)
+            if (blocks != null) views.replaceBlocks(p, blocks) else views.restoreBlocks(p)
         }
         method("cooldown", "(key: string, duration: duration): boolean, number?") { p, a ->
             val key = "${Script.current().name}:${p.uniqueId}:${a.string(1)}"
@@ -238,6 +256,10 @@ class Players(private val plugin: Plugin, private val runtime: Runtime, private 
         method("placeholder", "(text: string): string") { p, a -> extensions.placeholder(p, a.string(1)) }
         playerType.equality { a, b -> a == b }
         playerType.string { "Player(${it.live().name})" }
+    }
+
+    private fun setTime(player: org.bukkit.entity.Entity, time: Any?) {
+        if (time == null) (player as Player).resetPlayerTime() else (player as Player).setPlayerTime(time as Long, false)
     }
 
     private fun title(player: Player, args: Args) {

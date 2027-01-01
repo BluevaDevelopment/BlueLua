@@ -19,6 +19,8 @@ object Text {
     fun component(text: String): Component =
         mini.deserialize(if ('\u00a7' in text) mini.serialize(section.deserialize(text)) else text)
 
+    fun fromComponent(text: Component): String = mini.serialize(text)
+
     fun legacy(text: String): String = section.serialize(component(text))
 
     fun json(text: String): String = gson.serialize(component(text))

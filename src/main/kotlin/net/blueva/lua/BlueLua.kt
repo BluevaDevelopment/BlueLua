@@ -13,7 +13,9 @@ import net.blueva.lua.api.TaskApi
 import net.blueva.lua.api.TextApi
 import net.blueva.lua.api.TimeApi
 import net.blueva.lua.api.YamlApi
+import net.blueva.lua.api.entity.Appearance
 import net.blueva.lua.api.entity.Entities
+import net.blueva.lua.api.entity.Overrides
 import net.blueva.lua.api.entity.PlayerExtensions
 import net.blueva.lua.api.entity.Players
 import net.blueva.lua.api.item.Inventories
@@ -39,6 +41,7 @@ import net.blueva.lua.api.ui.SidebarsApi
 import net.blueva.lua.api.ui.TablistApi
 import net.blueva.lua.api.world.Blocks
 import net.blueva.lua.api.world.Constructors
+import net.blueva.lua.api.world.LoadedAreas
 import net.blueva.lua.api.world.Position
 import net.blueva.lua.api.world.Worlds
 import net.blueva.lua.binding.Args
@@ -71,6 +74,7 @@ class BlueLua(val plugin: JavaPlugin) {
     private var runtime: Runtime? = null
     private var events: BukkitEvents? = null
     private var placeholders: PlaceholdersApi? = null
+    private var players: Players? = null
     private var watcher: Watcher? = null
     private var settings = YamlConfiguration()
 
@@ -140,6 +144,7 @@ class BlueLua(val plugin: JavaPlugin) {
         runtime?.unloadAll("shutdown")
         events?.close()
         placeholders?.close()
+        runCatching { players?.views?.close() }
         runCatching { NPCs.close() }
         runCatching { Holograms.close() }
         Scheduler.cancelTasks(plugin)
@@ -180,7 +185,7 @@ class BlueLua(val plugin: JavaPlugin) {
 
         val store = StoreApi(runtime)
         val menus = Menus(plugin)
-        val server = ServerApi()
+        val server = ServerApi(plugin)
         server.eventSupported = { catalog.definition(it) != null }
         val placeholderApi = PlaceholdersApi(plugin, runtime)
         placeholders = placeholderApi
@@ -191,7 +196,12 @@ class BlueLua(val plugin: JavaPlugin) {
 
             override fun placeholder(player: Player, text: String): String = placeholderApi.applyPlaceholders(player, text)
         }
+        server.placeholder = { placeholderApi.applyPlaceholders(null, it) }
+        Overrides.plugin = plugin
+        Appearance.plugin = plugin
+        LoadedAreas.plugin = plugin
         val players = Players(plugin, runtime, extensions)
+        this.players = players
         Prompts(plugin)
         val regions = RegionsApi()
         val tracker = DisplayTracker(plugin)
@@ -238,7 +248,7 @@ class BlueLua(val plugin: JavaPlugin) {
         )
         npcs.listenUnknownEntityClicks()
         val manager = Bukkit.getPluginManager()
-        listOf(menus, tracker, npcs, regions).forEach { manager.registerEvents(it, plugin) }
+        listOf(menus, tracker, npcs, regions, Overrides).forEach { manager.registerEvents(it, plugin) }
     }
 
     private companion object {

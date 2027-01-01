@@ -1,12 +1,14 @@
 package net.blueva.lua.api.world
 
 import net.blueva.lua.binding.fail
+import org.bukkit.Bukkit
 import org.bukkit.GameMode
 import org.bukkit.Material
 import org.bukkit.NamespacedKey
 import org.bukkit.Particle
 import org.bukkit.block.Biome
 import org.bukkit.block.BlockFace
+import org.bukkit.block.data.BlockData
 import org.bukkit.enchantments.Enchantment
 import org.bukkit.entity.EntityType
 import org.bukkit.potion.PotionEffectType
@@ -24,7 +26,7 @@ object Keys {
         "totem_of_undying" to "TOTEM", "witch" to "SPELL_WITCH", "effect" to "SPELL", "instant_effect" to "SPELL_INSTANT",
         "enchanted_hit" to "CRIT_MAGIC", "underwater" to "SUSPENDED", "item_snowball" to "SNOWBALL",
         "item_slime" to "SLIME", "dripping_water" to "DRIP_WATER", "dripping_lava" to "DRIP_LAVA",
-        "mycelium" to "TOWN_AURA", "block" to "BLOCK_CRACK", "item" to "ITEM_CRACK", "elder_guardian" to "MOB_APPEARANCE",
+        "entity_effect" to "SPELL_MOB", "mycelium" to "TOWN_AURA", "block" to "BLOCK_CRACK", "item" to "ITEM_CRACK", "elder_guardian" to "MOB_APPEARANCE",
     )
 
     private fun clean(key: String) = key.lowercase().removePrefix("minecraft:")
@@ -37,6 +39,20 @@ object Keys {
 
     fun material(key: String): Material =
         match(key)?.takeUnless { it.name.startsWith("LEGACY_") } ?: fail("unknown material '$key'")
+
+    /** A material key, optionally with its states: `oak_stairs[facing=north]`. */
+    fun blockData(key: String): BlockData {
+        if ('[' !in key) {
+            val material = material(key)
+            if (!material.isBlock) fail("'$key' is not a block")
+            return material.createBlockData()
+        }
+        return try {
+            Bukkit.createBlockData(key)
+        } catch (error: IllegalArgumentException) {
+            fail("unknown block '$key'")
+        }
+    }
 
     fun isMaterial(key: String): Boolean = match(key) != null
 

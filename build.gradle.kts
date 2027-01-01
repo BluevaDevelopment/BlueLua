@@ -17,8 +17,14 @@ repositories {
     maven("https://jitpack.io") { content { includeGroup("com.github.PlaceholderAPI") } }
 }
 
+// Code for server features newer than the oldest supported version. Only reached when the server has them.
+val modern: SourceSet by sourceSets.creating
+configurations[modern.compileClasspathConfigurationName].attributes {
+    attribute(TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, 21)
+}
+
 val luakVersion = "26.15"
-val foundationVersion = "26.53"
+val foundationVersion = "27.1"
 val adventureVersion = "4.26.1"
 
 dependencies {
@@ -38,6 +44,10 @@ dependencies {
 
     compileOnly("io.papermc.paper:paper-api:1.18.2-R0.1-SNAPSHOT")
     compileOnly("com.github.PlaceholderAPI:PlaceholderAPI:2.11.6") { isTransitive = false }
+
+    modern.compileOnlyConfigurationName("io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT")
+    compileOnly(modern.output)
+    testImplementation(modern.output)
 
     testImplementation(kotlin("test"))
     testImplementation("io.papermc.paper:paper-api:1.18.2-R0.1-SNAPSHOT")
@@ -78,6 +88,7 @@ dependencies {
 }
 
 tasks.shadowJar {
+    from(modern.output)
     archiveClassifier.set("")
     configurations = listOf(bundled)
     exclude {
@@ -87,5 +98,8 @@ tasks.shadowJar {
     relocate("org.bstats", "net.blueva.lua.libs.bstats")
 }
 
-tasks.jar { archiveClassifier.set("thin") }
+tasks.jar {
+    from(modern.output)
+    archiveClassifier.set("thin")
+}
 tasks.build { dependsOn(tasks.shadowJar) }

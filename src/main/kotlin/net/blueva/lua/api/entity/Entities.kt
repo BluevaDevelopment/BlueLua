@@ -11,11 +11,9 @@ import net.blueva.lua.binding.Options
 import net.blueva.lua.binding.duration
 import net.blueva.lua.binding.Durations
 import net.blueva.lua.binding.fail
-import net.blueva.luak.LuaTable
 import net.blueva.luak.LuaValue
 import org.bukkit.Color
 import org.bukkit.Location
-import org.bukkit.Particle
 import org.bukkit.attribute.Attribute
 import org.bukkit.entity.Entity
 import org.bukkit.entity.LivingEntity
@@ -65,34 +63,18 @@ object Entities {
         )
     }
 
-    fun particle(key: String, at: Location, table: LuaTable?, only: Player?) {
-        val particle = Keys.particle(key)
-        val options = Options(table, "particle", setOf("count", "offset", "speed", "color", "size", "block", "item"))
-        val count = options.int("count", 1).coerceIn(0, 10_000)
-        val spread = options.value("offset").let { value ->
-            Position.vectorType.unwrap(value) ?: org.bukkit.util.Vector(value.todouble(), value.todouble(), value.todouble())
-        }
-        val speed = options.number("speed", 0.0)
-        val data: Any? = when (particle.dataType) {
-            Void::class.java -> null
-            Particle.DustOptions::class.java ->
-                Particle.DustOptions(color(options.string("color", "#ff0000")!!), options.number("size", 1.0).toFloat())
-            org.bukkit.block.data.BlockData::class.java ->
-                Keys.material(options.string("block", "stone")!!).createBlockData()
-            org.bukkit.inventory.ItemStack::class.java -> Items.create(options.string("item", "stone")!!, null)
-            else -> fail("the particle '$key' is not supported yet")
-        }
-        if (only != null) {
-            only.spawnParticle(particle, at, count, spread.x, spread.y, spread.z, speed, data)
-        } else {
-            Position.requireWorld(at).spawnParticle(particle, at, count, spread.x, spread.y, spread.z, speed, data)
-        }
-    }
-
     fun color(hex: String): Color {
         val value = hex.removePrefix("#").toIntOrNull(16)
         if (value == null || hex.removePrefix("#").length != 6) fail("colors look like '#ff8800'")
         return Color.fromRGB(value)
+    }
+
+    /** Also takes '#aarrggbb'. */
+    fun argb(hex: String): Int {
+        val digits = hex.removePrefix("#")
+        if (digits.length != 8) return color(hex).asRGB() or (0xFF shl 24)
+        val value = digits.toLongOrNull(16) ?: fail("colors look like '#ff8800' or '#80ff8800'")
+        return value.toInt()
     }
 
     private fun flag(name: String, get: (Entity) -> Boolean, set: (Entity, Boolean) -> Unit) =
@@ -197,6 +179,8 @@ object Entities {
                 fail("path_to is not supported on this server")
             }
         }
+        EntityAttributes.register(entityType)
+        Appearance.register(entityType)
         entityType.equality { a, b -> a == b }
         entityType.string { "Entity(${it.live().type.key.key}, ${it.uuid})" }
     }

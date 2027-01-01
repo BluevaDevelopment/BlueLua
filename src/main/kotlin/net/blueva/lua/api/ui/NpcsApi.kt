@@ -8,6 +8,7 @@ import net.blueva.foundation.npc.Skin
 import net.blueva.foundation.npc.event.NpcClickEvent
 import net.blueva.foundation.scheduler.Scheduler
 import net.blueva.lua.api.Text
+import net.blueva.lua.api.entity.Appearance
 import net.blueva.lua.api.entity.Players
 import net.blueva.lua.api.item.Items
 import net.blueva.lua.api.world.Position
@@ -16,11 +17,13 @@ import net.blueva.lua.binding.LuaType
 import net.blueva.lua.binding.Namespace
 import net.blueva.lua.binding.Options
 import net.blueva.lua.binding.fail
+import net.blueva.lua.binding.lua
 import net.blueva.lua.runtime.ApiModule
 import net.blueva.lua.runtime.Script
 import net.blueva.luak.Globals
 import net.blueva.luak.LuaFunction
 import net.blueva.luak.LuaTable
+import net.blueva.luak.LuaValue
 import org.bukkit.Bukkit
 import org.bukkit.ChatColor
 import org.bukkit.Location
@@ -91,7 +94,7 @@ class NpcsApi(private val plugin: Plugin, private val tracker: DisplayTracker) :
     private var npcsReady = false
 
     private val npcNamespace = Namespace("npcs").apply {
-        function("create", "(location: Location, options?: { name?: string, skin?: string, look_at_players?: boolean, glow?: string, on_click?: function }): Npc") {
+        function("create", "(location: Location, options?: { name?: string, skin?: string|table, look_at_players?: boolean, glow?: string, on_click?: function }): Npc") {
             npc(it)
         }
     }
@@ -128,12 +131,22 @@ class NpcsApi(private val plugin: Plugin, private val tracker: DisplayTracker) :
             destroy.isAccessible = true
             destroy.invoke(npc)
         }
-        options.string("skin")?.let { skin ->
-            Skin.fetchByName(plugin, skin) { fetched -> if (live.registration.active && fetched != null) npc.skin(fetched) }
-        }
+        if (options.has("skin")) skin(live, options.value("skin").takeIf { it is LuaTable } ?: lua(options.string("skin")!!))
         if (glow != null) npc.glow(glow)
         if (options.boolean("look_at_players", false)) npc.lookAtClosestPlayer(true)
         return npcType.wrap(live)
+    }
+
+    /** A player name, looked up online, or the texture itself. */
+    private fun skin(live: LiveNpc, value: LuaValue) {
+        if (value is LuaTable) {
+            val (texture, signature) = Appearance.texture(value)
+            live.npc.skin(Skin.of(texture, signature))
+            return
+        }
+        Skin.fetchByName(plugin, value.tojstring()) { fetched ->
+            if (live.registration.active && fetched != null) live.npc.skin(fetched)
+        }
     }
 
     private fun glowColor(name: String): ChatColor =
@@ -149,8 +162,8 @@ class NpcsApi(private val plugin: Plugin, private val tracker: DisplayTracker) :
         }
         npcType.method("on_click", "(handler: function)") { n, a -> n.click = a.function(1) }
         npcType.method("look_at", "(player: Player)") { n, a -> n.npc.lookAt(Players.player(a, 1)) }
-        npcType.method("skin", "(player_name: string)") { n, a ->
-            Skin.fetchByName(plugin, a.string(1)) { fetched -> if (n.registration.active && fetched != null) n.npc.skin(fetched) }
+        npcType.method("skin", "(player_name: string|table)") { n, a ->
+            skin(n, a.value(1).takeIf { it is LuaTable } ?: lua(a.string(1)))
         }
         npcType.method("equip", "(item?: Item|string)") { n, a ->
             val item = Items.optItem(a, 1)
@@ -171,7 +184,7 @@ class NpcsApi(private val plugin: Plugin, private val tracker: DisplayTracker) :
         val click = LuaTable()
         click.set("player", Players.wrap(player))
         click.set("npc", npcType.wrap(live))
-        click.set("click", net.blueva.lua.binding.lua(kind))
+        click.set("click", lua(kind))
         invoke(live.script, handler, "npc click", player, click)
     }
 

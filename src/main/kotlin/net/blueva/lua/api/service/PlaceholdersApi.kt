@@ -66,9 +66,9 @@ class PlaceholdersApi(private val plugin: Plugin, private val runtime: Runtime) 
         script.register({ target.handlers[id] = entry }, { target.handlers.remove(id, entry) })
     }
 
-    fun applyPlaceholders(player: Player, text: String): String {
+    fun applyPlaceholders(player: Player?, text: String): String {
         if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") == null) return text
-        return PlaceholderAPI.setPlaceholders(player, text)
+        return PlaceholderAPI.setPlaceholders(player as OfflinePlayer?, text)
     }
 
     fun close() {

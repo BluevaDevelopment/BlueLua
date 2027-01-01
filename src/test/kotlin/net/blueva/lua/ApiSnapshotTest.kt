@@ -30,6 +30,7 @@ import net.blueva.lua.api.ui.SidebarsApi
 import net.blueva.lua.api.ui.TablistApi
 import net.blueva.lua.api.world.Blocks
 import net.blueva.lua.api.world.Constructors
+import net.blueva.lua.api.world.LoadedAreas
 import net.blueva.lua.api.world.Position
 import net.blueva.lua.api.world.Worlds
 import net.blueva.lua.command.CommandRegistry
@@ -55,7 +56,7 @@ class ApiSnapshotTest {
                 override fun data(uuid: java.util.UUID): Any = uuid
                 override fun placeholder(player: org.bukkit.entity.Player, text: String) = text
             }
-            listOf<Any>(Entities, Items, Inventories, Blocks, Position, Worlds, PersistentData, EventObject)
+            listOf<Any>(Entities, Items, Inventories, Blocks, Position, Worlds, LoadedAreas, PersistentData, EventObject)
             Players(plugin, harness.runtime, extensions)
             Prompts(plugin)
             Menus(plugin)
@@ -71,7 +72,7 @@ class ApiSnapshotTest {
             HttpApi()
             FilesApi { it.dataFolder }
             ConfigApi { it.dataFolder }
-            ServerApi()
+            ServerApi(plugin)
             EconomyApi()
             PermissionsApi()
             PlaceholdersApi(plugin, harness.runtime)
@@ -96,8 +97,36 @@ class ApiSnapshotTest {
         stubs.readText().split("\n\n").flatMap { block ->
             val lines = block.lines().filter { it.isNotBlank() && it != "---@meta" && !it.startsWith("-- ") }
             val owner = lines.firstOrNull { it.startsWith("---@class ") }.orEmpty()
-            lines.flatMap(::splitOptions).map { "$owner $it" }
+            lines.flatMap(::splitOptions).flatMap(::splitParameters).map { "$owner $it" }
         }.toSet()
+
+    /** One entry per optional parameter and per accepted type, so new ones are additions too. */
+    private fun splitParameters(line: String): List<String> {
+        val start = line.indexOf("fun(")
+        if (!line.startsWith("---@field ") || start < 0) return listOf(line)
+        val parts = ArrayList<String>()
+        var depth = 0
+        var from = start + 4
+        var at = from
+        while (depth >= 0) {
+            val char = line[at]
+            if (char in "({<") depth++ else if (char in ")}>") depth--
+            if (depth < 0 || (depth == 0 && char == ',')) {
+                line.substring(from, at).trim().takeIf { it.isNotEmpty() }?.let(parts::add)
+                from = at + 1
+            }
+            at++
+        }
+        val (optional, required) = parts.partition { it.substringBefore(':').endsWith("?") }
+        val head = line.substring(0, start)
+        val base = head + "fun(" + required.joinToString { it.substringBefore(':') } + line.substring(at - 1)
+        return listOf(base) + (required + optional).flatMap { part ->
+            val name = part.substringBefore(':')
+            val type = part.substringAfter(": ")
+            val types = if (type.startsWith("fun(") || type.startsWith("{")) listOf(type) else type.split('|')
+            types.map { "$head$name: $it" }
+        }
+    }
 
     /** One entry per optional key, so a new option is an addition and a new required one is a break. */
     private fun splitOptions(line: String): List<String> {
@@ -107,6 +136,9 @@ class ApiSnapshotTest {
             optional += free
             "{ ${required.joinToString()} }"
         }
-        return listOf(base) + optional.map { "$base $it" }
+        return listOf(base) + optional.flatMap { option ->
+            val (name, types) = option.split(": ", limit = 2)
+            types.split('|').map { "$base $name: $it" }
+        }
     }
 }

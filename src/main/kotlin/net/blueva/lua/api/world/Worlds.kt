@@ -1,7 +1,8 @@
 package net.blueva.lua.api.world
 
 import net.blueva.foundation.gamerules.GameRules
-import net.blueva.lua.api.entity.Entities
+import net.blueva.lua.api.entity.Appearance
+import net.blueva.lua.api.entity.Particles
 import net.blueva.lua.api.item.Items
 import net.blueva.lua.binding.Args
 import net.blueva.lua.binding.LuaType
@@ -84,12 +85,13 @@ object Worlds : ApiModule {
                 (type == null || it.type.key.key == type) && it.location.distanceSquared(center) <= radius * radius
             }.toList()
         }
-        worldType.method("spawn", "(type: string, location: Location): Entity") { w, a ->
+        worldType.method("spawn", "(type: string, location: Location, options?: table): Entity") { w, a ->
             val type = Keys.entityType(a.string(1))
             if (!type.isSpawnable) a.invalid(1, "this entity cannot be spawned")
             val at = Position.location(a, 2)
             at.world = w
-            w.spawnEntity(at, type)
+            val options = a.optTable(3)
+            if (options == null) w.spawnEntity(at, type) else Appearance.spawn(w, at, type, options)
         }
         worldType.method("drop", "(item: Item|string, location: Location): Entity") { w, a ->
             val at = Position.location(a, 2)
@@ -111,7 +113,7 @@ object Worlds : ApiModule {
         worldType.method("particle", "(key: string, location: Location, options?: table)") { w, a ->
             val at = Position.location(a, 2)
             at.world = w
-            Entities.particle(a.string(1), at, a.optTable(3), null)
+            Particles.spawn(a.string(1), at, a.optTable(3), null)
         }
         worldType.method("sound", "(key: string, location: Location, options?: table)") { w, a ->
             val at = Position.location(a, 2)
@@ -131,6 +133,10 @@ object Worlds : ApiModule {
             hit.hitEntity?.let { result["entity"] = it }
             result["position"] = Position.wrap(hit.hitPosition.toLocation(w))
             result
+        }
+        worldType.method("keep_loaded", "(a: Location, b?: Location): LoadedArea") { w, a ->
+            val from = Position.location(a, 1)
+            LoadedAreas.keep(w, from, Position.optLocation(a, 2) ?: from)
         }
         worldType.method("rule", "(name: string, value?: any): any") { w, a ->
             val name = a.string(1)

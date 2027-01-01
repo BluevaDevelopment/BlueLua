@@ -63,11 +63,13 @@
 ---@class Entity
 ---@field ai boolean
 ---@field data Data
+---@field description string?
 ---@field equipment table?
 ---@field fire_ticks integer
 ---@field glowing boolean
 ---@field gravity boolean
 ---@field health number
+---@field invisible boolean
 ---@field invulnerable boolean
 ---@field location Location
 ---@field max_health number
@@ -76,20 +78,24 @@
 ---@field passengers Entity[]
 ---@field persistent boolean
 ---@field silent boolean
+---@field skin string|table|nil
 ---@field target Entity?
 ---@field type string
 ---@field uuid string
 ---@field vehicle Entity?
 ---@field velocity Vector
 ---@field world World
+---@field attribute fun(self: Entity, name: string, value?: number): number?
 ---@field clear_effects fun(self: Entity)
 ---@field damage fun(self: Entity, amount: number, source?: Entity)
+---@field display fun(self: Entity, options: { block?: string, item?: Item|string, text?: string, scale?: number|Vector, translation?: Vector, rotation?: Vector, brightness?: integer|table, billboard?: string, interpolation?: duration, teleport_duration?: duration, view_range?: number, background?: string, line_width?: integer, shadowed?: boolean, see_through?: boolean })
 ---@field effect fun(self: Entity, key: string, duration: duration, options?: table)
 ---@field eject fun(self: Entity)
 ---@field equip fun(self: Entity, slot: string, item?: Item|string)
 ---@field mount fun(self: Entity, vehicle: Entity): boolean
 ---@field path_to fun(self: Entity, target: Location|Entity, speed?: number): boolean
 ---@field remove fun(self: Entity)
+---@field reset_attribute fun(self: Entity, name: string)
 ---@field teleport fun(self: Entity, target: Location|Entity): boolean
 
 ---@class Hologram
@@ -131,6 +137,10 @@
 ---@field clone fun(self: Item): Item
 ---@field matches fun(self: Item, other: Item|string): boolean
 ---@field serialize fun(self: Item): string
+
+---@class LoadedArea
+---@field chunks integer
+---@field remove fun(self: LoadedArea)
 
 ---@class Location
 ---@field block_x integer
@@ -189,7 +199,7 @@
 ---@field on_click fun(self: Npc, handler: function)
 ---@field remove fun(self: Npc)
 ---@field show fun(self: Npc, player: Player)
----@field skin fun(self: Npc, player_name: string)
+---@field skin fun(self: Npc, player_name: string|table)
 
 ---@class OfflinePlayer
 ---@field banned boolean
@@ -238,6 +248,7 @@
 ---@field tab_name string
 ---@field target_block Block?
 ---@field target_entity Entity?
+---@field time integer?
 ---@field walk_speed number
 ---@field xp number
 ---@field actionbar fun(self: Player, text: string)
@@ -256,12 +267,13 @@
 ---@field has_effect fun(self: Player, key: string): boolean
 ---@field has_permission fun(self: Player, node: string): boolean
 ---@field heal fun(self: Player, amount?: number)
----@field hide fun(self: Player, player: Player)
+---@field hide fun(self: Player, player: Player, options?: { listed?: boolean })
 ---@field kick fun(self: Player, reason?: string)
 ---@field kill fun(self: Player)
 ---@field open fun(self: Player, target: Inventory|Menu)
 ---@field particle fun(self: Player, key: string, location: Location, options?: table)
 ---@field placeholder fun(self: Player, text: string): string
+---@field replace_blocks fun(self: Player, blocks?: table)
 ---@field run fun(self: Player, command: string): boolean
 ---@field send fun(self: Player, text: string)
 ---@field show fun(self: Player, player: Player)
@@ -299,7 +311,9 @@
 ---@field name string
 ---@field tps number
 ---@field version string
----@field run fun(self: Server, command: string): boolean
+---@field placeholder fun(self: Server, text: string): string
+---@field plugin fun(self: Server, name: string): { name: string, version: string, enabled: boolean }?
+---@field run fun(self: Server, command: string, options?: { silent?: boolean }): boolean
 ---@field shutdown fun(self: Server)
 ---@field supports fun(self: Server, feature: string): boolean
 
@@ -348,6 +362,7 @@
 ---@field entities fun(self: World, type?: string): Entity[]
 ---@field explode fun(self: World, location: Location, power: number, options?: { fire?: boolean, blocks?: boolean })
 ---@field fill fun(self: World, a: Location, b: Location, type: string): integer
+---@field keep_loaded fun(self: World, a: Location, b?: Location): LoadedArea
 ---@field lightning fun(self: World, location: Location, effect_only?: boolean)
 ---@field nearby fun(self: World, location: Location, radius: number, type?: string): Entity[]
 ---@field particle fun(self: World, key: string, location: Location, options?: table)
@@ -355,7 +370,7 @@
 ---@field rule fun(self: World, name: string, value?: any): any
 ---@field save fun(self: World)
 ---@field sound fun(self: World, key: string, location: Location, options?: table)
----@field spawn fun(self: World, type: string, location: Location): Entity
+---@field spawn fun(self: World, type: string, location: Location, options?: table): Entity
 
 ---@class bluelua.bossbars
 ---@field create fun(text: string, options?: { color?: string, style?: string, progress?: number }): BossBar
@@ -422,7 +437,7 @@ log = {}
 menus = {}
 
 ---@class bluelua.npcs
----@field create fun(location: Location, options?: { name?: string, skin?: string, look_at_players?: boolean, glow?: string, on_click?: function }): Npc
+---@field create fun(location: Location, options?: { name?: string, skin?: string|table, look_at_players?: boolean, glow?: string, on_click?: function }): Npc
 npcs = {}
 
 ---@class bluelua.permissions
